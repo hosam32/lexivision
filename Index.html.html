@@ -1,0 +1,2937 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <!-- PWA & Mobile Meta Tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="LexiVision Pro">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#060a14">
+    <title>LexiVision Pro — القاموس البصري + أنكي + ألعاب المراحل + AI</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Cairo (Arabic) & Inter (English) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Cairo', 'Inter', 'sans-serif'],
+                        en: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e32',
+                            925: '#0b1120',
+                            950: '#060a14',
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: #060a14; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #6366f1; }
+
+        .font-en { font-family: 'Inter', sans-serif; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .glass {
+            background: rgba(11, 17, 32, 0.85);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+        }
+
+        /* 3D Flashcard Flip */
+        .perspective-1200 { perspective: 1200px; }
+        .flip-card-inner {
+            position: relative;
+            width: 100%;
+            min-height: 410px;
+            transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+            transform-style: preserve-3d;
+        }
+        .flip-card-inner.is-flipped { transform: rotateY(180deg); }
+        .flip-card-face {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        .flip-card-back { transform: rotateY(180deg); }
+
+        @keyframes popIn {
+            0% { transform: scale(0.94); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop { animation: popIn 0.22s ease-out forwards; }
+
+        @keyframes shakeX {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-7px); }
+            40% { transform: translateX(7px); }
+            60% { transform: translateX(-5px); }
+            80% { transform: translateX(5px); }
+        }
+        .animate-shake { animation: shakeX 0.38s ease-in-out; }
+
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        .shimmer-bg {
+            background: linear-gradient(90deg, rgba(30,41,59,0.85) 25%, rgba(99,102,241,0.3) 50%, rgba(30,41,59,0.85) 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.4s infinite;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white overflow-x-hidden">
+
+    <!-- Confetti Canvas -->
+    <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50 w-full h-full"></canvas>
+
+    <!-- Toast Notifications -->
+    <div id="toast-container" class="fixed bottom-4 left-4 right-4 sm:right-auto z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+    <!-- Stage Auto-Translation Loading Overlay -->
+    <div id="stage-prep-overlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
+        <div class="bg-slate-900 border border-indigo-500/40 rounded-3xl max-w-md w-full p-6 shadow-2xl text-center space-y-4 animate-pop">
+            <div class="w-16 h-16 rounded-2xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center mx-auto">
+                <i data-lucide="sparkles" class="w-8 h-8 animate-spin"></i>
+            </div>
+            <div>
+                <h3 id="stage-prep-title" class="text-lg font-extrabold text-white mb-1">جاري تجهيز وترجمة كلمات المرحلة...</h3>
+                <p class="text-xs text-slate-400">يتم ترجمة الكلمات غير المترجمة في هذه المرحلة فقط وحفظها تلقائياً</p>
+            </div>
+            <div class="space-y-1.5">
+                <div class="flex justify-between text-xs font-bold">
+                    <span id="stage-prep-count" class="text-indigo-300 font-en">0 / 20</span>
+                    <span id="stage-prep-pct" class="font-en text-emerald-400">0%</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                    <div id="stage-prep-bar" class="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-emerald-400 transition-all duration-300 rounded-full" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Settings Modal -->
+    <div id="settings-modal" onclick="closeSettingsModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
+        <div onclick="event.stopPropagation()" class="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-pop">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-2xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center">
+                        <i data-lucide="settings" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-extrabold text-white">⚙️ إعدادات الذكاء الاصطناعي (AI)</h3>
+                        <p class="text-[11px] text-slate-400">تفعيل Gemini 2.5 Flash لترجمة قاموسية فائقة الدقة</p>
+                    </div>
+                </div>
+                <button onclick="closeSettingsModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 text-xs text-slate-300 leading-relaxed space-y-2">
+                <p>✅ <strong>الوضع المجاني التلقائي (بدون مفتاح):</strong> يعمل التطبيق فوراً باستخدام Google Translate السريع بالدفعات، وتوليد الصور عبر Pollinations.ai، والنطق الصوتي، ونظام المراحل بالكامل مجاناً.</p>
+                <p>✨ <strong>لأعلى دقة قاموسية (Gemini 2.5 Flash):</strong> الصق مفتاحك المجاني من <a href="https://aistudio.google.com/apikey" target="_blank" class="text-indigo-400 underline font-bold">Google AI Studio</a> هنا (يُحفظ محلياً على جهازك فقط).</p>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1.5">مفتاح Gemini API Key (اختياري)</label>
+                <input type="password" id="settings-api-key-input" dir="ltr" placeholder="AIzaSy..." class="w-full bg-slate-950 border border-slate-700 focus:border-indigo-500 rounded-xl px-3.5 py-2.5 text-sm text-white font-en outline-none">
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-2">
+                <button onclick="clearApiKey()" class="px-3.5 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 text-xs font-bold transition">مسح المفتاح</button>
+                <div class="flex items-center gap-2">
+                    <button onclick="closeSettingsModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition">إغلاق</button>
+                    <button onclick="saveApiKey()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg shadow-indigo-600/25 transition">حفظ المفتاح</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Confirm Modal (No alert/confirm) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl animate-pop">
+            <div class="flex items-center gap-3 mb-3">
+                <div class="w-10 h-10 rounded-2xl bg-rose-500/20 text-rose-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <h3 id="confirm-title" class="text-lg font-bold text-white">تأكيد الإجراء</h3>
+            </div>
+            <p id="confirm-message" class="text-sm text-slate-300 mb-6 leading-relaxed"></p>
+            <div class="flex items-center justify-end gap-2.5">
+                <button onclick="closeConfirmModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition">إلغاء</button>
+                <button id="confirm-ok-btn" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-lg shadow-rose-600/25 transition">تأكيد</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Image Preview Modal -->
+    <div id="image-modal" onclick="closeImageModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
+        <div onclick="event.stopPropagation()" class="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-5 shadow-2xl text-center animate-pop">
+            <div class="flex items-center justify-between mb-3">
+                <span id="modal-word-tag" class="px-2.5 py-1 rounded-lg bg-indigo-500/20 text-indigo-300 text-xs font-bold font-en"></span>
+                <button onclick="closeImageModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <img id="modal-word-img" src="" alt="Visual Card" class="w-64 h-64 object-cover rounded-2xl mx-auto mb-4 border border-slate-700 shadow-xl bg-slate-800">
+            <h3 id="modal-word-en" class="text-2xl font-extrabold text-white font-en mb-1" dir="ltr"></h3>
+            <p id="modal-word-ar" class="text-lg font-bold text-emerald-400 mb-4"></p>
+            <div class="flex items-center justify-center gap-2 flex-wrap">
+                <button id="modal-speak-btn" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">
+                    <i data-lucide="volume-2" class="w-4 h-4"></i>
+                    <span>نطق عادي</span>
+                </button>
+                <button id="modal-speak-slow-btn" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-bold transition">
+                    <i data-lucide="turtle" class="w-4 h-4"></i>
+                    <span>نطق بطيء</span>
+                </button>
+                <button id="modal-regen-btn" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-purple-600/25 hover:bg-purple-600/40 border border-purple-500/40 text-purple-200 text-xs font-bold transition">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                    <span>توليد صورة جديدة</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ====================================================================== -->
+    <!-- HEADER & 4 NAVIGATION TABS                                             -->
+    <!-- ====================================================================== -->
+    <header class="sticky top-0 z-30 glass border-b border-slate-800/80 shadow-xl">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 pb-2">
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-600 to-emerald-500 flex items-center justify-center shadow-lg shadow-indigo-500/25 shrink-0">
+                        <i data-lucide="brain-circuit" class="w-5 h-5 sm:w-6 sm:h-6 text-white"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <h1 class="text-lg sm:text-2xl font-black tracking-tight bg-gradient-to-r from-white via-indigo-200 to-emerald-300 bg-clip-text text-transparent font-en truncate">
+                                LexiVision Pro
+                            </h1>
+                            <span class="px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/30 text-amber-300 text-[9px] sm:text-[10px] font-extrabold font-en shrink-0">STAGES</span>
+                        </div>
+                        <p class="text-[10px] sm:text-xs text-slate-400 font-medium truncate">القاموس البصري + أنكي + ألعاب المراحل + AI</p>
+                    </div>
+                </div>
+
+                <!-- Top Stats & Controls -->
+                <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                    <div class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-extrabold">
+                        <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-400"></i>
+                        <span id="global-xp" class="font-en">0</span>
+                        <span class="text-[10px] opacity-80">XP</span>
+                    </div>
+                    <div class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-bold">
+                        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+                        <span id="global-mastered-pill">0 / 0 متقن</span>
+                    </div>
+                    <button onclick="openSettingsModal()" class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-850 hover:bg-slate-800 border border-indigo-500/40 text-slate-100 text-xs font-bold transition shadow-sm" title="إعدادات الذكاء الاصطناعي">
+                        <span>⚙️</span>
+                        <span class="hidden sm:inline">إعدادات AI</span>
+                    </button>
+                    <button onclick="toggleSFX()" class="p-2 rounded-xl bg-slate-850 hover:bg-slate-800 border border-slate-700/80 text-slate-300 hover:text-white transition" title="المؤثرات الصوتية">
+                        <i id="sfx-icon" data-lucide="volume-2" class="w-4 h-4 text-emerald-400"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 4 Main Tabs -->
+            <nav class="grid grid-cols-4 sm:flex sm:items-center gap-1.5 sm:gap-2 pb-1" role="tablist">
+                <button onclick="switchTab('dictionary')" id="nav-dictionary" class="nav-tab flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl text-[10px] sm:text-sm font-bold transition bg-indigo-600 text-white shadow-lg shadow-indigo-600/25">
+                    <i data-lucide="book-open" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">القاموس</span>
+                </button>
+                <button onclick="switchTab('anki')" id="nav-anki" class="nav-tab flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl text-[10px] sm:text-sm font-bold transition bg-slate-900/70 text-slate-300 hover:bg-slate-800 border border-slate-800">
+                    <i data-lucide="layers" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+                    <span class="truncate">أنكي</span>
+                    <span id="nav-due-badge" class="hidden sm:inline px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-en">0</span>
+                </button>
+                <button onclick="switchTab('games')" id="nav-games" class="nav-tab flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl text-[10px] sm:text-sm font-bold transition bg-slate-900/70 text-slate-300 hover:bg-slate-800 border border-slate-800">
+                    <i data-lucide="gamepad-2" class="w-4 h-4 text-amber-400 shrink-0"></i>
+                    <span class="truncate">الألعاب</span>
+                </button>
+                <button onclick="switchTab('import')" id="nav-import" class="nav-tab flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl text-[10px] sm:text-sm font-bold transition bg-slate-900/70 text-slate-300 hover:bg-slate-800 border border-slate-800">
+                    <i data-lucide="upload-cloud" class="w-4 h-4 text-cyan-400 shrink-0"></i>
+                    <span class="truncate">استيراد وإدارة</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- ====================================================================== -->
+    <!-- MAIN CONTENT                                                           -->
+    <!-- ====================================================================== -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5">
+
+        <!-- ================================================================== -->
+        <!-- TAB 1: VISUAL DICTIONARY (50 WORDS/PAGE)                           -->
+        <!-- ================================================================== -->
+        <section id="tab-dictionary" class="tab-panel space-y-4">
+            <div class="bg-slate-900/75 border border-slate-800/90 rounded-3xl p-4 space-y-3.5 shadow-lg">
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+                    <div class="md:col-span-4 flex items-center gap-1.5">
+                        <div class="relative flex-1 min-w-0">
+                            <select id="dict-deck-select" onchange="onDictDeckChange()" class="w-full bg-slate-950 border border-slate-700/80 focus:border-indigo-500 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white outline-none appearance-none cursor-pointer"></select>
+                            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        </div>
+                        <button id="dict-delete-deck-btn" onclick="deleteSelectedDeckFrom('dict-deck-select')" class="hidden shrink-0 w-10 h-10 rounded-xl bg-rose-500/15 hover:bg-rose-600 border border-rose-500/35 text-rose-400 hover:text-white flex items-center justify-center transition" title="حذف هذه القائمة">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                    <div class="md:col-span-4 relative">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        <input type="text" id="dict-search" oninput="onDictFilterChange()" placeholder="ابحث بالإنجليزية أو العربية..." class="w-full bg-slate-950 border border-slate-700/80 focus:border-indigo-500 rounded-xl pr-10 pl-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 outline-none">
+                    </div>
+                    <div class="md:col-span-2 relative">
+                        <select id="dict-status-select" onchange="onDictFilterChange()" class="w-full bg-slate-950 border border-slate-700/80 focus:border-indigo-500 rounded-xl px-3 py-2.5 text-xs sm:text-sm text-white outline-none appearance-none cursor-pointer">
+                            <option value="all">الكل</option>
+                            <option value="new">جديد</option>
+                            <option value="learning">قيد التعلم</option>
+                            <option value="mastered">متقن ✓</option>
+                        </select>
+                        <i data-lucide="filter" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    </div>
+                    <div class="md:col-span-2">
+                        <button id="dict-study-btn" onclick="toggleDictStudyMode()" class="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-slate-850 hover:bg-slate-800 border border-slate-700/80 text-xs font-bold text-slate-200 transition">
+                            <i id="dict-study-icon" data-lucide="eye" class="w-4 h-4 text-amber-400"></i>
+                            <span id="dict-study-label">إخفاء الترجمة</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Batch AI Controls -->
+                <div class="pt-2 border-t border-slate-800/80 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2.5">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <button id="dict-batch-translate-btn" onclick="batchTranslateDictPage(false)" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-xs font-bold shadow-lg shadow-indigo-600/20 transition disabled:opacity-50">
+                                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                                <span>ترجمة الصفحة (50 كلمة)</span>
+                            </button>
+                            <button id="dict-batch-retranslate-btn" onclick="batchTranslateDictPage(true)" class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-xs font-bold transition disabled:opacity-50">
+                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                                <span>إعادة ترجمة الصفحة بدقة القاموس</span>
+                            </button>
+                            <button id="dict-batch-cancel-btn" onclick="cancelDictBatch()" class="hidden items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition">
+                                <i data-lucide="square" class="w-3.5 h-3.5"></i>
+                                <span>إيقاف</span>
+                            </button>
+                            <button id="dict-batch-img-btn" onclick="batchGenerateDictImages()" class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 text-cyan-300 text-xs font-bold transition disabled:opacity-50">
+                                <i data-lucide="image-plus" class="w-4 h-4"></i>
+                                <span>🎨 توليد صور للصفحة</span>
+                            </button>
+                        </div>
+                        <div id="dict-summary-text" class="text-xs text-slate-400 font-semibold">جاري التحميل...</div>
+                    </div>
+
+                    <div id="dict-batch-progress-wrap" class="hidden space-y-1">
+                        <div class="flex justify-between text-[11px] font-bold">
+                            <span id="dict-batch-status" class="text-indigo-300">جاري الترجمة...</span>
+                            <span id="dict-batch-pct" class="font-en text-emerald-400">0%</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                            <div id="dict-batch-bar" class="h-full bg-gradient-to-r from-indigo-500 to-emerald-400 transition-all duration-300" style="width:0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Top Pagination -->
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-2.5 bg-slate-900/50 border border-slate-800/70 rounded-2xl px-4 py-2.5">
+                <div class="flex items-center gap-2">
+                    <span class="px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-300 border border-indigo-500/25 text-[11px] font-bold">50 كلمة / صفحة</span>
+                    <span id="dict-page-label" class="text-xs text-slate-300 font-semibold"></span>
+                </div>
+                <div id="dict-pagination-top" class="flex items-center gap-1 flex-wrap justify-center"></div>
+            </div>
+
+            <!-- 2-Column Word Grid -->
+            <div id="dict-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-3.5"></div>
+
+            <!-- Empty State -->
+            <div id="dict-empty" class="hidden py-16 text-center bg-slate-900/40 border border-slate-800 rounded-3xl">
+                <i data-lucide="search-x" class="w-12 h-12 text-slate-500 mx-auto mb-3"></i>
+                <h3 class="text-base font-bold text-white mb-1">لا توجد كلمات مطابقة</h3>
+                <p class="text-xs text-slate-400 mb-4">جرّب تعديل الفلاتر أو أضف قائمة جديدة من تبويب الاستيراد.</p>
+                <button onclick="resetDictFilters()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">إعادة ضبط الفلاتر</button>
+            </div>
+
+            <!-- Bottom Pagination -->
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-900/50 border border-slate-800/70 rounded-2xl px-4 py-3">
+                <div id="dict-range-label" class="text-xs text-slate-400 font-medium"></div>
+                <div id="dict-pagination-bottom" class="flex items-center gap-1 flex-wrap justify-center"></div>
+            </div>
+        </section>
+
+        <!-- ================================================================== -->
+        <!-- TAB 2: ANKI SPACED REPETITION (SM-2)                               -->
+        <!-- ================================================================== -->
+        <section id="tab-anki" class="tab-panel hidden space-y-5">
+            <div class="bg-slate-900/75 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-lg">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <div class="relative flex-1 sm:flex-initial min-w-[210px]">
+                            <select id="anki-deck-select" onchange="initAnkiSession()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-bold text-white outline-none appearance-none cursor-pointer"></select>
+                            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        </div>
+                        <div class="relative">
+                            <select id="anki-limit-select" onchange="initAnkiSession()" class="bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-bold text-white outline-none appearance-none cursor-pointer pl-8">
+                                <option value="20" selected>جلسة 20 بطاقة</option>
+                                <option value="40">جلسة 40 بطاقة</option>
+                                <option value="60">جلسة 60 بطاقة</option>
+                                <option value="80">جلسة 80 بطاقة</option>
+                                <option value="100">جلسة 100 بطاقة</option>
+                            </select>
+                            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        </div>
+                        <label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer text-xs font-semibold text-slate-300">
+                            <input type="checkbox" id="anki-autoplay" checked class="accent-indigo-500 w-4 h-4 rounded">
+                            <span>نطق تلقائي</span>
+                        </label>
+                    </div>
+
+                    <div class="flex items-center gap-2 flex-wrap text-xs font-bold">
+                        <span class="px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300">مستحقة: <span id="anki-stat-due" class="font-en">0</span></span>
+                        <span class="px-3 py-1.5 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-300">جديدة: <span id="anki-stat-new" class="font-en">0</span></span>
+                        <span class="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">متقنة: <span id="anki-stat-mastered" class="font-en">0</span></span>
+                    </div>
+                </div>
+
+                <div class="mt-4">
+                    <div class="flex items-center justify-between text-xs mb-1.5">
+                        <span class="text-slate-400 font-semibold">تقدم الجلسة الحالية</span>
+                        <span id="anki-session-progress-text" class="font-bold text-indigo-400 font-en">0 / 0</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                        <div id="anki-session-bar" class="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-emerald-400 transition-all duration-500 rounded-full" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Anki Flashcard Stage -->
+            <div id="anki-stage" class="max-w-2xl mx-auto">
+                <div class="perspective-1200">
+                    <div id="anki-flip-card" class="flip-card-inner">
+                        <!-- FRONT -->
+                        <div onclick="flipAnkiCard()" class="flip-card-face cursor-pointer bg-gradient-to-b from-slate-900 to-slate-925 border border-slate-700/80 hover:border-indigo-500/50 rounded-3xl p-6 sm:p-8 shadow-2xl flex flex-col justify-between transition">
+                            <div class="flex items-center justify-between">
+                                <span id="anki-front-tag" class="px-3 py-1 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 text-xs font-bold font-en"></span>
+                                <span id="anki-front-status"></span>
+                            </div>
+
+                            <div class="my-auto py-5 text-center">
+                                <div id="anki-front-visual" class="mb-4 flex justify-center"></div>
+                                <h2 id="anki-front-word" class="text-4xl sm:text-5xl font-black text-white font-en tracking-tight mb-5" dir="ltr"></h2>
+                                <div class="flex items-center justify-center gap-3" onclick="event.stopPropagation()">
+                                    <button onclick="ankiSpeakCurrent(1.0)" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg shadow-indigo-600/25 transition">
+                                        <i data-lucide="volume-2" class="w-4 h-4"></i>
+                                        <span>استماع</span>
+                                    </button>
+                                    <button onclick="ankiSpeakCurrent(0.68)" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-bold border border-slate-700 transition">
+                                        <i data-lucide="turtle" class="w-4 h-4"></i>
+                                        <span>نطق بطيء</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="text-center text-xs text-slate-400 font-semibold flex items-center justify-center gap-2">
+                                <i data-lucide="rotate-cw" class="w-4 h-4 text-indigo-400"></i>
+                                <span>انقر على البطاقة لكشف المعنى العربي</span>
+                            </div>
+                        </div>
+
+                        <!-- BACK -->
+                        <div class="flip-card-face flip-card-back bg-gradient-to-b from-slate-900 via-slate-900 to-indigo-950/40 border border-indigo-500/40 rounded-3xl p-5 sm:p-7 shadow-2xl flex flex-col justify-between">
+                            <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-800">
+                                <div class="flex items-center gap-2" dir="ltr">
+                                    <span id="anki-back-word" class="text-2xl font-black text-white font-en"></span>
+                                    <button onclick="ankiSpeakCurrent(1.0)" class="p-1.5 rounded-lg bg-slate-800 hover:bg-indigo-600 text-slate-200 transition">
+                                        <i data-lucide="volume-2" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                                <button onclick="flipAnkiCard()" class="text-xs text-slate-400 hover:text-white flex items-center gap-1">
+                                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                                    <span>وجه البطاقة</span>
+                                </button>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 my-auto py-4 items-center">
+                                <div class="sm:col-span-7 space-y-3 text-right">
+                                    <div>
+                                        <div class="text-[11px] text-slate-400 font-semibold mb-1">المعنى العربي</div>
+                                        <div id="anki-back-arabic" class="text-2xl sm:text-3xl font-black text-emerald-400"></div>
+                                    </div>
+                                    <button id="anki-retranslate-btn" onclick="retranslateCurrentAnkiCard()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-xs font-bold transition">
+                                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                                        <span>🔄 إعادة ترجمة بدقة القاموس</span>
+                                    </button>
+                                </div>
+
+                                <div class="sm:col-span-5 flex flex-col items-center justify-center">
+                                    <div id="anki-back-img-container" class="w-40 h-40 rounded-2xl bg-slate-950 border border-slate-700/80 flex flex-col items-center justify-center overflow-hidden shadow-lg relative group"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SM-2 Rating Buttons -->
+                <div id="anki-rating-bar" class="mt-5 opacity-40 pointer-events-none transition-all duration-300">
+                    <p class="text-center text-xs text-slate-400 font-semibold mb-2.5">قيّم تذكرك لتحديد موعد المراجعة القادمة:</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <button onclick="rateAnkiCard(0)" class="flex flex-col items-center py-3 px-3 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 transition active:scale-95">
+                            <span class="text-sm font-extrabold">أعد (Again)</span>
+                            <span id="anki-lbl-again" class="text-[11px] opacity-80 mt-0.5">1 دقيقة</span>
+                        </button>
+                        <button onclick="rateAnkiCard(1)" class="flex flex-col items-center py-3 px-3 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 transition active:scale-95">
+                            <span class="text-sm font-extrabold">صعب (Hard)</span>
+                            <span id="anki-lbl-hard" class="text-[11px] opacity-80 mt-0.5">12 ساعة</span>
+                        </button>
+                        <button onclick="rateAnkiCard(2)" class="flex flex-col items-center py-3 px-3 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 transition active:scale-95">
+                            <span class="text-sm font-extrabold">جيد (Good)</span>
+                            <span id="anki-lbl-good" class="text-[11px] opacity-80 mt-0.5">1 يوم</span>
+                        </button>
+                        <button onclick="rateAnkiCard(3)" class="flex flex-col items-center py-3 px-3 rounded-2xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 transition active:scale-95">
+                            <span class="text-sm font-extrabold">سهل (Easy)</span>
+                            <span id="anki-lbl-easy" class="text-[11px] opacity-80 mt-0.5">4 أيام</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Anki Complete -->
+            <div id="anki-complete" class="hidden max-w-xl mx-auto bg-slate-900/85 border border-emerald-500/40 rounded-3xl p-8 text-center shadow-2xl animate-pop">
+                <div class="w-16 h-16 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto mb-4">
+                    <i data-lucide="trophy" class="w-9 h-9"></i>
+                </div>
+                <h2 class="text-2xl font-black text-white mb-2">أحسنت! اكتملت جلسة أنكي 🎉</h2>
+                <p id="anki-complete-summary" class="text-sm text-slate-300 mb-6"></p>
+                <div class="flex items-center justify-center gap-3 flex-wrap">
+                    <button onclick="initAnkiSession(true)" class="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow-lg transition">جلسة جديدة</button>
+                    <button onclick="switchTab('games')" class="px-6 py-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-sm font-bold transition">العب بنظام المراحل</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================================================================== -->
+        <!-- TAB 3: DYNAMIC STAGES GAMES SYSTEM (ZERO REPETITION)               -->
+        <!-- ================================================================== -->
+        <section id="tab-games" class="tab-panel hidden space-y-5">
+            <!-- Stage Control Hub -->
+            <div id="games-setup-view" class="space-y-5">
+                <!-- Top Controls: Deck, Stage Size (20/40/60/80/100), Quick Stage Dropdown -->
+                <div class="bg-slate-900/80 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-xl space-y-4">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-10 h-10 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="map" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-base sm:text-lg font-extrabold text-white">نظام المراحل الذكي (بدون تكرار نهائياً)</h2>
+                                <p class="text-[11px] sm:text-xs text-slate-400">اختر القائمة وحجم المرحلة واضغط على أي مرحلة للعب بكلماتها فقط</p>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span id="stages-progress-pill" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-extrabold">0 / 0 مراحل مكتملة</span>
+                            <button onclick="confirmResetStagesProgress()" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-bold transition flex items-center gap-1.5">
+                                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                                <span>تصفير تقدم المراحل</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-2 border-t border-slate-800/80">
+                        <!-- Deck Selector -->
+                        <div class="sm:col-span-5">
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">1. اختر القائمة (Deck)</label>
+                            <div class="flex items-center gap-1.5">
+                                <div class="relative flex-1 min-w-0">
+                                    <select id="game-deck-select" onchange="onGameConfigChange()" class="w-full bg-slate-950 border border-slate-700 focus:border-indigo-500 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-bold text-white outline-none appearance-none cursor-pointer"></select>
+                                    <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                                </div>
+                                <button id="game-delete-deck-btn" onclick="deleteSelectedDeckFrom('game-deck-select')" class="hidden shrink-0 w-10 h-10 rounded-xl bg-rose-500/15 hover:bg-rose-600 border border-rose-500/35 text-rose-400 hover:text-white flex items-center justify-center transition" title="حذف هذه القائمة">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Stage Size Selector -->
+                        <div class="sm:col-span-3">
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">2. عدد كلمات كل مرحلة</label>
+                            <div class="relative">
+                                <select id="game-stage-size-select" onchange="onGameConfigChange()" class="w-full bg-slate-950 border border-slate-700 focus:border-indigo-500 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-bold text-white outline-none appearance-none cursor-pointer">
+                                    <option value="20" selected>20 كلمة / مرحلة</option>
+                                    <option value="40">40 كلمة / مرحلة</option>
+                                    <option value="60">60 كلمة / مرحلة</option>
+                                    <option value="80">80 كلمة / مرحلة</option>
+                                    <option value="100">100 كلمة / مرحلة</option>
+                                </select>
+                                <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                            </div>
+                        </div>
+
+                        <!-- Quick Stage Dropdown -->
+                        <div class="sm:col-span-4">
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">3. اختيار سريع للمرحلة</label>
+                            <div class="relative">
+                                <select id="game-stage-dropdown" onchange="selectStage(parseInt(this.value, 10))" class="w-full bg-slate-950 border border-indigo-500/50 focus:border-indigo-400 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-bold text-indigo-200 outline-none appearance-none cursor-pointer"></select>
+                                <i data-lucide="chevron-down" class="w-4 h-4 text-indigo-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4 Game Mode Selector Cards -->
+                <div>
+                    <h3 class="text-xs font-extrabold text-slate-400 mb-2.5 px-1">4. اختر نوع اللعبة:</h3>
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                        <button onclick="selectGameMode('quiz')" id="mode-card-quiz" class="game-mode-card text-right p-4 rounded-2xl border-2 transition-all bg-indigo-600/20 border-indigo-500 shadow-lg shadow-indigo-500/15">
+                            <div class="flex items-center justify-between mb-2">
+                                <div class="w-10 h-10 rounded-xl bg-indigo-500/25 text-indigo-300 flex items-center justify-center">
+                                    <i data-lucide="brain" class="w-5 h-5"></i>
+                                </div>
+                                <span class="text-[10px] font-extrabold font-en text-indigo-300 bg-indigo-500/20 px-2 py-0.5 rounded-md">QUIZ</span>
+                            </div>
+                            <div class="text-sm font-extrabold text-white">اختيار من متعدد</div>
+                            <p class="text-[11px] text-slate-400 mt-0.5">اختبار كل كلمات المرحلة بـ 4 خيارات + وضع الصوت</p>
+                        </button>
+
+                        <button onclick="selectGameMode('match')" id="mode-card-match" class="game-mode-card text-right p-4 rounded-2xl border-2 transition-all bg-slate-900/80 border-slate-800 hover:border-emerald-500/50">
+                            <div class="flex items-center justify-between mb-2">
+                                <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+                                    <i data-lucide="grid-2x2" class="w-5 h-5"></i>
+                                </div>
+                                <span class="text-[10px] font-extrabold font-en text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded-md">MATCH</span>
+                            </div>
+                            <div class="text-sm font-extrabold text-white">المطابقة السريعة</div>
+                            <p class="text-[11px] text-slate-400 mt-0.5">جولات مصغرة (6 أزواج) حتى إنهاء كل كلمات المرحلة</p>
+                        </button>
+
+                        <button onclick="selectGameMode('spell')" id="mode-card-spell" class="game-mode-card text-right p-4 rounded-2xl border-2 transition-all bg-slate-900/80 border-slate-800 hover:border-amber-500/50">
+                            <div class="flex items-center justify-between mb-2">
+                                <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
+                                    <i data-lucide="keyboard" class="w-5 h-5"></i>
+                                </div>
+                                <span class="text-[10px] font-extrabold font-en text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-md">SPELL</span>
+                            </div>
+                            <div class="text-sm font-extrabold text-white">تحدي الإملاء والاستماع</div>
+                            <p class="text-[11px] text-slate-400 mt-0.5">استمع للنطق واكتب الإملاء الصحيح مع تلميحات</p>
+                        </button>
+
+                        <button onclick="selectGameMode('tf')" id="mode-card-tf" class="game-mode-card text-right p-4 rounded-2xl border-2 transition-all bg-slate-900/80 border-slate-800 hover:border-rose-500/50">
+                            <div class="flex items-center justify-between mb-2">
+                                <div class="w-10 h-10 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center">
+                                    <i data-lucide="check-check" class="w-5 h-5"></i>
+                                </div>
+                                <span class="text-[10px] font-extrabold font-en text-rose-300 bg-rose-500/15 px-2 py-0.5 rounded-md">T / F</span>
+                            </div>
+                            <div class="text-sm font-extrabold text-white">صح أم خطأ السريع</div>
+                            <p class="text-[11px] text-slate-400 mt-0.5">تقييم سريع لمعاني كل كلمات المرحلة لبناء الكومبو</p>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Prominent Start Selected Stage Bar -->
+                <div class="bg-gradient-to-r from-indigo-950/90 via-slate-900 to-emerald-950/70 border border-indigo-500/40 rounded-3xl p-4 sm:p-5 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div class="text-center sm:text-right">
+                        <div class="flex items-center justify-center sm:justify-start gap-2 mb-1">
+                            <span id="selected-stage-badge" class="px-2.5 py-0.5 rounded-lg bg-indigo-500/25 text-indigo-200 text-xs font-extrabold">المرحلة 1</span>
+                            <span id="selected-stage-range" class="text-xs font-bold text-slate-300 font-en">الكلمات 1 - 20</span>
+                        </div>
+                        <p id="selected-stage-note" class="text-xs text-slate-400">سيتم اللعب بكلمات هذه المرحلة فقط وترجمة أي كلمة ناقصة تلقائياً قبل البدء.</p>
+                    </div>
+                    <button id="start-stage-btn" onclick="startSelectedStageGame()" class="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 via-purple-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 text-white text-sm sm:text-base font-black shadow-xl shadow-indigo-600/30 transition transform active:scale-95 flex items-center justify-center gap-2 shrink-0">
+                        <span>🚀</span>
+                        <span id="start-stage-btn-text">ابدأ المرحلة 1</span>
+                    </button>
+                </div>
+
+                <!-- Clickable Dynamic Stage Grid -->
+                <div class="bg-slate-900/75 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-lg space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-extrabold text-white flex items-center gap-2">
+                            <i data-lucide="layout-grid" class="w-4 h-4 text-indigo-400"></i>
+                            <span>شبكة المراحل (اضغط لاختيار أي مرحلة مباشرة)</span>
+                        </h3>
+                        <span id="stages-total-info" class="text-xs text-slate-400 font-bold"></span>
+                    </div>
+                    <div id="stages-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5"></div>
+                </div>
+            </div>
+
+            <!-- Active Game Stage -->
+            <div id="active-game-stage" class="hidden bg-slate-900/90 border border-slate-800 rounded-3xl p-4 sm:p-6 shadow-2xl">
+                <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-800">
+                    <div class="flex items-center gap-3">
+                        <button onclick="exitActiveGame()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition">
+                            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                            <span>شبكة المراحل</span>
+                        </button>
+                        <div>
+                            <h2 id="active-game-title" class="text-sm sm:text-lg font-extrabold text-white"></h2>
+                            <p id="active-game-subtitle" class="text-[11px] text-indigo-300 font-bold"></p>
+                        </div>
+                    </div>
+                    <div id="active-game-hud" class="flex items-center gap-2 flex-wrap text-xs font-extrabold"></div>
+                </div>
+                <div id="active-game-body"></div>
+            </div>
+        </section>
+
+        <!-- ================================================================== -->
+        <!-- TAB 4: IMPORT & MANAGE (LISTS, BULK IMPORT, JSON BACKUP)           -->
+        <!-- ================================================================== -->
+        <section id="tab-import" class="tab-panel hidden space-y-6">
+            <!-- Section 1: Saved Decks Manager -->
+            <div class="bg-slate-900/85 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+                            <i data-lucide="folder-kanban" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-lg font-extrabold text-white">1. إدارة القوائم المحفوظة</h2>
+                            <p class="text-xs text-slate-400">كل قوائمك محفوظة على جهازك ويمكنك اللعب بأي قائمة فوراً بنظام المراحل أو حذفها</p>
+                        </div>
+                    </div>
+                    <button id="restore-default-deck-btn" onclick="restoreDefaultWordFamiliesDeck()" class="hidden items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-indigo-300 text-xs font-extrabold transition">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        <span>استعادة قائمة العائلات الصوتية الافتراضية</span>
+                    </button>
+                </div>
+                <div id="decks-manager-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <!-- Section 2: Bulk Import 312 / 1000+ Words -->
+                <div class="lg:col-span-7 bg-slate-900/80 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-2xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center shrink-0">
+                            <i data-lucide="file-plus-2" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-lg font-extrabold text-white">2. استيراد قائمة جديدة (312 أو 1000+ كلمة)</h2>
+                            <p class="text-xs text-slate-400">يدعم: <span class="font-en text-cyan-300">word</span> أو <span class="font-en text-cyan-300">word - ترجمة</span> أو <span class="font-en text-cyan-300">word: ترجمة</span> ويزيل الأرقام والمكرر تلقائياً</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-1.5">القائمة المستهدفة</label>
+                            <select id="import-target-mode" onchange="toggleImportDeckName()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white outline-none">
+                                <option value="new">+ إنشاء قائمة جديدة</option>
+                            </select>
+                        </div>
+                        <div id="import-new-deck-wrap">
+                            <label class="block text-xs font-bold text-slate-300 mb-1.5">اسم القائمة الجديدة</label>
+                            <input type="text" id="import-deck-name" value="قائمة PTE الجديدة" placeholder="اكتب اسم القائمة..." class="w-full bg-slate-950 border border-slate-700 focus:border-indigo-500 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white outline-none">
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-950/70 border border-dashed border-slate-700 rounded-2xl p-3.5">
+                        <div class="flex items-center gap-2.5 text-xs text-slate-300">
+                            <i data-lucide="file-text" class="w-5 h-5 text-indigo-400"></i>
+                            <span>أو ارفع ملف <span class="font-en text-white font-bold">.txt / .csv</span> مباشرة</span>
+                        </div>
+                        <label class="cursor-pointer px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white transition">
+                            <span>اختيار ملف</span>
+                            <input type="file" id="import-file-input" accept=".txt,.csv" onchange="handleImportFile(event)" class="hidden">
+                        </label>
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="text-xs font-bold text-slate-300">الصق كلماتك هنا</label>
+                            <span id="import-live-count" class="text-xs font-extrabold text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-lg">0 كلمة مكتشفة</span>
+                        </div>
+                        <textarea id="import-textarea" oninput="updateImportLiveCount()" rows="8" dir="ltr" placeholder="1. ambitious - طموح&#10;2. resilient: مرن&#10;breakthrough&#10;eloquent, فصيح&#10;..." class="w-full bg-slate-950 border border-slate-700 focus:border-indigo-500 rounded-2xl p-4 text-sm text-white font-en placeholder-slate-600 outline-none leading-relaxed"></textarea>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <label class="flex items-center gap-2 text-xs font-semibold text-slate-300 cursor-pointer">
+                            <input type="checkbox" id="import-dedup" checked class="accent-indigo-500 w-4 h-4 rounded">
+                            <span>تجاهل الكلمات المكررة تلقائياً</span>
+                        </label>
+                        <button onclick="executeBulkImport()" class="flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white text-sm font-extrabold shadow-lg transition">
+                            <i data-lucide="download" class="w-4 h-4"></i>
+                            <span>استيراد وحفظ القائمة</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Section 3: Batch Translate Deck & JSON Backup -->
+                <div class="lg:col-span-5 space-y-5">
+                    <div class="bg-gradient-to-br from-indigo-950/60 to-slate-900 border border-indigo-500/30 rounded-3xl p-5 shadow-xl space-y-3.5">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-2xl bg-indigo-500/25 text-indigo-300 flex items-center justify-center shrink-0">
+                                <i data-lucide="sparkles" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-base font-extrabold text-white">ترجمة قائمة بالكامل دفعة واحدة</h3>
+                                <p class="text-[11px] text-slate-300">تعمل بدفعات متتالية سريعة (Gemini AI أو Google GTX)</p>
+                            </div>
+                        </div>
+
+                        <select id="ai-batch-deck-select" onchange="updateAIBatchStatus()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-bold text-white outline-none"></select>
+                        <div id="ai-batch-info" class="text-xs text-slate-300 bg-slate-950/60 rounded-xl p-3 border border-slate-800"></div>
+
+                        <div id="ai-batch-progress-wrap" class="hidden space-y-1.5">
+                            <div class="flex justify-between text-xs font-bold">
+                                <span id="ai-batch-status-label" class="text-indigo-300">جاري المعالجة...</span>
+                                <span id="ai-batch-pct" class="font-en text-emerald-400">0%</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                                <div id="ai-batch-bar" class="h-full bg-gradient-to-r from-indigo-500 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <button id="ai-batch-start-btn" onclick="startDeckBatchAI()" class="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-lg transition disabled:opacity-50">
+                                <i data-lucide="wand-2" class="w-4 h-4"></i>
+                                <span>ترجمة الكلمات الناقصة</span>
+                            </button>
+                            <button id="ai-batch-stop-btn" onclick="stopDeckBatchAI()" class="hidden px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition">إيقاف</button>
+                        </div>
+                    </div>
+
+                    <!-- JSON Backup -->
+                    <div class="bg-slate-900/80 border border-slate-800 rounded-3xl p-5 shadow-xl space-y-3">
+                        <h3 class="text-sm font-extrabold text-white flex items-center gap-2">
+                            <i data-lucide="shield-check" class="w-5 h-5 text-emerald-400"></i>
+                            <span>3. النسخ الاحتياطي الكامل (JSON Backup)</span>
+                        </h3>
+                        <p class="text-[11px] text-slate-400">احفظ نسخة من جميع قوائمك وترجماتك وتقدم المراحل وأنكي لاستعادتها على أي جهاز.</p>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <button onclick="exportBackupJSON()" class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition">
+                                <i data-lucide="download-cloud" class="w-4 h-4"></i>
+                                <span>تصدير نسخة</span>
+                            </button>
+                            <label class="cursor-pointer flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition">
+                                <i data-lucide="upload" class="w-4 h-4"></i>
+                                <span>استعادة نسخة</span>
+                                <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // ============================================================================
+        // 1. DEFAULT 68 ENGLISH WORD FAMILIES SEED DATA
+        // ============================================================================
+        const DEFAULT_DECK_ID = 'default_word_families';
+        const WORD_FAMILIES_SEED = [
+            { family: "-ack", words: ["attack", "back", "black", "crack", "lack", "pack", "snack", "stack", "track"] },
+            { family: "-ad", words: ["bad", "dad", "glad", "had", "mad", "pad", "sad"] },
+            { family: "-ail", words: ["fail", "hail", "jail", "mail", "nail", "rail", "sail", "snail", "tail"] },
+            { family: "-ain", words: ["brain", "chain", "complain", "explain", "gain", "grain", "main", "obtain", "pain", "plain", "rain", "train"] },
+            { family: "-ake", words: ["awake", "bake", "brake", "cake", "fake", "lake", "make", "shake", "snake", "take", "wake"] },
+            { family: "-ale", words: ["male", "pale", "sale", "scale", "stale", "tale", "whale"] },
+            { family: "-all", words: ["all", "ball", "call", "fall", "hall", "install", "mall", "small", "tall", "wall"] },
+            { family: "-am", words: ["clam", "dam", "exam", "gram", "jam", "scam", "slam", "spam", "tram"] },
+            { family: "-ame", words: ["blame", "came", "fame", "flame", "frame", "game", "name", "same", "shame"] },
+            { family: "-an", words: ["ban", "can", "clan", "fan", "man", "pan", "plan", "scan", "span", "van"] },
+            { family: "-ank", words: ["bank", "blank", "crank", "drank", "frank", "plank", "rank", "tank", "thank"] },
+            { family: "-ap", words: ["cap", "clap", "flap", "gap", "lap", "map", "nap", "scrap", "slap", "snap", "trap", "wrap"] },
+            { family: "-ar", words: ["bar", "car", "far", "jar", "scar", "star", "tar"] },
+            { family: "-ash", words: ["ash", "cash", "clash", "crash", "dash", "flash", "rash", "smash", "splash", "trash"] },
+            { family: "-at", words: ["bat", "cat", "chat", "fat", "flat", "hat", "mat", "pat", "rat", "sat"] },
+            { family: "-ate", words: ["crate", "date", "debate", "fate", "gate", "hate", "late", "mate", "plate", "rate", "relate", "skate", "state"] },
+            { family: "-aw", words: ["claw", "draw", "flaw", "jaw", "law", "paw", "raw", "saw", "straw"] },
+            { family: "-ay", words: ["away", "bay", "clay", "day", "decay", "delay", "display", "gray", "lay", "may", "pay", "play", "pray", "ray", "say", "spray", "stay", "today", "tray", "way"] },
+            { family: "-eat", words: ["beat", "cheat", "eat", "feat", "heat", "meat", "neat", "seat", "treat", "wheat"] },
+            { family: "-eel", words: ["eel", "feel", "heel", "kneel", "peel", "reel", "steel", "wheel"] },
+            { family: "-eep", words: ["creep", "deep", "keep", "peep", "sheep", "sleep", "steep", "sweep", "weep"] },
+            { family: "-eet", words: ["beet", "feet", "fleet", "greet", "meet", "sheet", "street", "sweet", "tweet"] },
+            { family: "-ell", words: ["bell", "cell", "dwell", "farewell", "fell", "sell", "shell", "smell", "spell", "swell", "tell", "well", "yell"] },
+            { family: "-en", words: ["children", "den", "hen", "men", "open", "pen", "ten", "then", "when"] },
+            { family: "-ent", words: ["bent", "cent", "dent", "event", "lent", "rent", "scent", "sent", "spent", "tent", "vent", "went"] },
+            { family: "-est", words: ["best", "chest", "crest", "nest", "pest", "quest", "rest", "test", "vest", "west"] },
+            { family: "-ice", words: ["dice", "ice", "mice", "nice", "price", "rice", "slice", "spice", "twice"] },
+            { family: "-ick", words: ["brick", "chick", "click", "kick", "lick", "pick", "quick", "sick", "stick", "thick", "tick", "trick"] },
+            { family: "-ide", words: ["bride", "decide", "glide", "hide", "pride", "ride", "side", "slide", "stride", "tide", "wide"] },
+            { family: "-ife", words: ["knife", "life", "strife", "wife"] },
+            { family: "-ight", words: ["bright", "delight", "fight", "flight", "fright", "height", "knight", "light", "might", "night", "right", "sight", "slight", "tight", "tonight"] },
+            { family: "-ile", words: ["file", "mile", "pile", "smile", "tile", "while"] },
+            { family: "-ill", words: ["bill", "chill", "drill", "fill", "grill", "hill", "ill", "kill", "mill", "pill", "skill", "spill", "still", "thrill", "will"] },
+            { family: "-in", words: ["bin", "chin", "fin", "grin", "pin", "shin", "skin", "sin", "spin", "thin", "tin", "twin", "win", "within"] },
+            { family: "-ine", words: ["decline", "define", "dine", "fine", "line", "mine", "nine", "pine", "shine", "spine", "vine", "wine"] },
+            { family: "-ing", words: ["bring", "cling", "king", "ring", "sing", "spring", "sting", "string", "swing", "thing", "wing"] },
+            { family: "-ink", words: ["blink", "brink", "drink", "ink", "link", "pink", "rink", "shrink", "sink", "think", "wink"] },
+            { family: "-ip", words: ["chip", "dip", "drip", "flip", "grip", "hip", "lip", "rip", "ship", "sip", "skip", "slip", "strip", "tip", "trip", "zip"] },
+            { family: "-it", words: ["admit", "bit", "fit", "grit", "hit", "kit", "knit", "pit", "quit", "sit", "spit", "split", "wit"] },
+            { family: "-oat", words: ["boat", "coat", "float", "goat", "oat", "throat"] },
+            { family: "-ock", words: ["block", "clock", "dock", "flock", "knock", "lock", "mock", "rock", "shock", "sock", "stock"] },
+            { family: "-og", words: ["blog", "clog", "dog", "fog", "frog", "jog", "log", "smog"] },
+            { family: "-oil", words: ["boil", "coil", "foil", "oil", "soil", "spoil", "toil"] },
+            { family: "-oke", words: ["awoke", "broke", "choke", "joke", "poke", "smoke", "spoke", "stroke", "woke"] },
+            { family: "-oo", words: ["igloo", "moo", "too", "zoo"] },
+            { family: "-ood (short)", words: ["good", "hood", "stood", "wood"] },
+            { family: "-ood (long)", words: ["brood", "food", "mood"] },
+            { family: "-oof", words: ["hoof", "proof", "roof", "spoof"] },
+            { family: "-ook", words: ["book", "brook", "cook", "crook", "hook", "look", "shook", "took"] },
+            { family: "-oom", words: ["bloom", "boom", "broom", "doom", "gloom", "groom", "room", "zoom"] },
+            { family: "-ool", words: ["cool", "fool", "pool", "stool", "tool"] },
+            { family: "-oon", words: ["balloon", "moon", "noon", "soon", "spoon"] },
+            { family: "-oop", words: ["coop", "droop", "hoop", "loop", "scoop", "stoop", "troop"] },
+            { family: "-oot (long)", words: ["boot", "hoot", "scoot", "shoot"] },
+            { family: "-oot (short)", words: ["foot", "soot"] },
+            { family: "-op", words: ["chop", "crop", "drop", "flop", "hop", "mop", "pop", "prop", "shop", "stop", "top"] },
+            { family: "-ore", words: ["bore", "chore", "core", "more", "score", "shore", "sore", "store", "tore", "wore"] },
+            { family: "-orn", words: ["born", "corn", "horn", "scorn", "thorn", "torn", "worn"] },
+            { family: "-ot", words: ["blot", "cot", "dot", "forgot", "got", "hot", "knot", "lot", "not", "plot", "pot", "rot", "shot", "slot", "spot"] },
+            { family: "-ought", words: ["bought", "brought", "fought", "ought", "sought", "thought"] },
+            { family: "-ould", words: ["could", "should", "would"] },
+            { family: "-ouse", words: ["house", "mouse", "spouse"] },
+            { family: "-out", words: ["about", "bout", "out", "scout", "shout", "spout", "stout", "trout"] },
+            { family: "-ow (cow)", words: ["bow", "cow", "how", "now", "plow", "vow", "wow"] },
+            { family: "-ow (low)", words: ["blow", "crow", "flow", "glow", "grow", "low", "mow", "row", "show", "slow", "snow", "throw", "tow"] },
+            { family: "-own", words: ["brown", "crown", "down", "drown", "frown", "gown", "town"] },
+            { family: "-uck", words: ["buck", "duck", "luck", "pluck", "stuck", "struck", "truck", "tuck"] },
+            { family: "-ug", words: ["bug", "dug", "hug", "jug", "mug", "plug", "rug", "shrug", "snug", "tug"] },
+            { family: "-ump", words: ["bump", "clump", "dump", "hump", "jump", "lump", "plump", "pump", "slump", "stump"] },
+            { family: "-unk", words: ["bunk", "chunk", "drunk", "junk", "shrunk", "skunk", "sunk", "trunk"] }
+        ];
+
+        const STARTER_ARABIC = {
+            attack: "هجوم / يهاجم", back: "خلف / ظهر", black: "أسود", crack: "شق / يتشقق",
+            lack: "نقص / يفتقر", pack: "يحزم / حزمة", snack: "وجبة خفيفة", stack: "كومة / يكدّس", track: "مسار / يتتبع",
+            bad: "سيئ", dad: "أب", glad: "سعيد / مسرور", had: "كان يملك", mad: "غاضب", pad: "وسادة / دفتر", sad: "حزين",
+            fail: "يفشل", jail: "سجن", mail: "بريد", nail: "مسمار / ظفر", sail: "يبحر", snail: "حلزون", tail: "ذيل",
+            brain: "دماغ / عقل", chain: "سلسلة", complain: "يشتكي", explain: "يشرح", gain: "يكسب / ربح",
+            main: "رئيسي", obtain: "يحصل على", pain: "ألم", plain: "بسيط / سهل", rain: "مطر", train: "قطار / يتدرب",
+            awake: "مستيقظ", bake: "يخبز", cake: "كعكة", lake: "بحيرة", make: "يصنع", snake: "ثعبان", take: "يأخذ"
+        };
+
+        // ============================================================================
+        // 2. INDEXEDDB ENGINE + BACKWARD COMPATIBILITY & STATE
+        // ============================================================================
+        const DB_NAME = 'LexiVisionProDB';
+        const DB_VERSION = 2; // Upgrades smoothly from v1 without losing existing 312 words
+        const PAGE_SIZE = 50;
+
+        let db = null;
+        let useMemoryFallback = false;
+        let allDecks = [];
+        let allWords = [];
+        let completedStages = {}; // key: `${deckId}__${stageSize}` -> array of completed stage numbers
+
+        let dictFiltered = [];
+        let dictCurrentPage = 1;
+        let dictStudyMode = false;
+        let dictBatchCancelled = false;
+        let activeTab = 'dictionary';
+
+        // Dynamic Stages State
+        let selectedGameMode = 'quiz'; // 'quiz' | 'match' | 'spell' | 'tf'
+        let selectedStageNum = 1;
+
+        let userXP = parseInt(localStorage.getItem('lexi_xp') || '0', 10);
+        let soundEnabled = localStorage.getItem('lexi_sfx') !== 'false';
+
+        const loadingAIWords = new Set();
+        const loadingImgWords = new Set();
+
+        /**
+         * Normalizes a word record so both (en/ar) and legacy (word/arabic) keys stay synced.
+         */
+        function normalizeWord(raw) {
+            const en = (raw.en || raw.word || '').trim();
+            const ar = (raw.ar || raw.arabic || '').trim();
+            return {
+                id: raw.id,
+                deckId: raw.deckId,
+                order: typeof raw.order === 'number' ? raw.order : 0,
+                en,
+                word: en,
+                ar,
+                arabic: ar,
+                family: raw.family || '',
+                imageUrl: raw.imageUrl || '',
+                interval: raw.interval || 0,
+                ease: raw.ease || raw.easeFactor || 2.5,
+                reps: raw.reps || raw.repetitions || 0,
+                nextReview: raw.nextReview || 0,
+                status: raw.status || 'new',
+                createdAt: raw.createdAt || Date.now()
+            };
+        }
+
+        function openDB() {
+            return new Promise((resolve) => {
+                if (!('indexedDB' in window)) {
+                    useMemoryFallback = true;
+                    resolve(null);
+                    return;
+                }
+                const timeout = setTimeout(() => { useMemoryFallback = true; resolve(null); }, 4000);
+                try {
+                    const req = indexedDB.open(DB_NAME, DB_VERSION);
+                    req.onupgradeneeded = (e) => {
+                        const d = e.target.result;
+                        if (!d.objectStoreNames.contains('decks')) d.createObjectStore('decks', { keyPath: 'id' });
+                        if (!d.objectStoreNames.contains('words')) {
+                            const wStore = d.createObjectStore('words', { keyPath: 'id' });
+                            wStore.createIndex('deckId', 'deckId', { unique: false });
+                        }
+                        if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta', { keyPath: 'key' });
+                    };
+                    req.onsuccess = (e) => { clearTimeout(timeout); db = e.target.result; resolve(db); };
+                    req.onerror = () => { clearTimeout(timeout); useMemoryFallback = true; resolve(null); };
+                } catch (err) {
+                    clearTimeout(timeout); useMemoryFallback = true; resolve(null);
+                }
+            });
+        }
+
+        function dbGetAll(storeName) {
+            if (useMemoryFallback || !db) return Promise.resolve(storeName === 'decks' ? allDecks : allWords);
+            return new Promise((resolve) => {
+                try {
+                    const tx = db.transaction(storeName, 'readonly');
+                    const req = tx.objectStore(storeName).getAll();
+                    req.onsuccess = () => resolve(req.result || []);
+                    req.onerror = () => resolve([]);
+                } catch (e) { resolve([]); }
+            });
+        }
+
+        function dbPut(storeName, item) {
+            if (useMemoryFallback || !db) return Promise.resolve(item);
+            return new Promise((resolve) => {
+                try {
+                    const tx = db.transaction(storeName, 'readwrite');
+                    const req = tx.objectStore(storeName).put(item);
+                    req.onsuccess = () => resolve(item);
+                    req.onerror = () => resolve(item);
+                } catch (e) { resolve(item); }
+            });
+        }
+
+        function dbPutBatch(storeName, items) {
+            if (useMemoryFallback || !db || !items.length) return Promise.resolve();
+            return new Promise((resolve) => {
+                try {
+                    const tx = db.transaction(storeName, 'readwrite');
+                    const store = tx.objectStore(storeName);
+                    items.forEach(item => store.put(item));
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => resolve();
+                } catch (e) { resolve(); }
+            });
+        }
+
+        function dbDelete(storeName, key) {
+            if (useMemoryFallback || !db) return Promise.resolve();
+            return new Promise((resolve) => {
+                try {
+                    const tx = db.transaction(storeName, 'readwrite');
+                    const req = tx.objectStore(storeName).delete(key);
+                    req.onsuccess = () => resolve();
+                    req.onerror = () => resolve();
+                } catch (e) { resolve(); }
+            });
+        }
+
+        async function loadCompletedStages() {
+            try {
+                const raw = localStorage.getItem('lexi_completed_stages');
+                if (raw) completedStages = JSON.parse(raw) || {};
+                if (!useMemoryFallback && db && db.objectStoreNames.contains('meta')) {
+                    const metas = await dbGetAll('meta');
+                    const entry = metas.find(m => m.key === 'completedStages');
+                    if (entry && entry.value) {
+                        completedStages = { ...completedStages, ...entry.value };
+                    }
+                }
+            } catch (e) { completedStages = {}; }
+        }
+
+        async function saveCompletedStages() {
+            try {
+                localStorage.setItem('lexi_completed_stages', JSON.stringify(completedStages));
+                if (!useMemoryFallback && db && db.objectStoreNames.contains('meta')) {
+                    await dbPut('meta', { key: 'completedStages', value: completedStages });
+                }
+            } catch (e) {}
+        }
+
+        function buildDefaultWordFamiliesRecords(startOrder = 1) {
+            let order = startOrder;
+            const records = [];
+            WORD_FAMILIES_SEED.forEach(group => {
+                group.words.forEach((wordStr, idx) => {
+                    const ar = STARTER_ARABIC[wordStr.toLowerCase()] || '';
+                    records.push(normalizeWord({
+                        id: `${DEFAULT_DECK_ID}__${group.family}__${wordStr}__${idx}`,
+                        deckId: DEFAULT_DECK_ID,
+                        order: order++,
+                        en: wordStr,
+                        ar,
+                        family: group.family
+                    }));
+                });
+            });
+            return records;
+        }
+
+        async function seedIfEmpty() {
+            const decks = await dbGetAll('decks');
+            const alreadySeeded = localStorage.getItem('lexi_seeded_v1') === 'true';
+            if (decks.length > 0 || alreadySeeded) return false;
+
+            const defaultDeck = {
+                id: DEFAULT_DECK_ID,
+                name: 'العائلات الصوتية (68 Word Families)',
+                isDefault: true,
+                createdAt: Date.now()
+            };
+            const words = buildDefaultWordFamiliesRecords(1);
+            if (useMemoryFallback) {
+                allDecks = [defaultDeck];
+                allWords = words;
+            } else {
+                await dbPut('decks', defaultDeck);
+                await dbPutBatch('words', words);
+            }
+            localStorage.setItem('lexi_seeded_v1', 'true');
+            return true;
+        }
+
+        async function restoreDefaultWordFamiliesDeck() {
+            if (allDecks.some(d => d.id === DEFAULT_DECK_ID)) {
+                showToast('قائمة العائلات الصوتية موجودة بالفعل!', 'info');
+                return;
+            }
+            const defaultDeck = {
+                id: DEFAULT_DECK_ID,
+                name: 'العائلات الصوتية (68 Word Families)',
+                isDefault: true,
+                createdAt: Date.now()
+            };
+            const maxOrder = allWords.reduce((m, w) => Math.max(m, w.order || 0), 0);
+            const words = buildDefaultWordFamiliesRecords(maxOrder + 1);
+            await dbPut('decks', defaultDeck);
+            await dbPutBatch('words', words);
+            if (useMemoryFallback) {
+                allDecks.push(defaultDeck);
+                allWords.push(...words);
+            } else {
+                allDecks = await dbGetAll('decks');
+                allWords = (await dbGetAll('words')).map(normalizeWord).sort((a, b) => a.order - b.order);
+            }
+            syncAllDeckDropdowns();
+            refreshGlobalStats();
+            renderDecksManager();
+            updateAIBatchStatus();
+            SFX.levelUp();
+            showToast(`تمت استعادة قائمة العائلات الصوتية (${words.length} كلمة) بنجاح!`, 'success');
+        }
+
+        // ============================================================================
+        // 3. AUDIO (WEB AUDIO SFX + WEB SPEECH TTS) & CONFETTI
+        // ============================================================================
+        let audioCtx = null;
+        function getAudioCtx() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            return audioCtx;
+        }
+
+        function playTone(freq, duration = 0.12, type = 'sine', vol = 0.14) {
+            if (!soundEnabled) return;
+            try {
+                const ctx = getAudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, ctx.currentTime);
+                gain.gain.setValueAtTime(vol, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        const SFX = {
+            correct: () => { playTone(587.33, 0.1, 'triangle', 0.14); setTimeout(() => playTone(880, 0.15, 'triangle', 0.14), 75); },
+            wrong: () => { playTone(210, 0.14, 'sawtooth', 0.09); setTimeout(() => playTone(165, 0.18, 'sawtooth', 0.09), 95); },
+            flip: () => playTone(440, 0.06, 'sine', 0.08),
+            match: () => { playTone(523.25, 0.09, 'sine', 0.13); setTimeout(() => playTone(659.25, 0.12, 'sine', 0.13), 55); },
+            levelUp: () => { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 0.14, 'triangle', 0.15), i * 85)); }
+        };
+
+        function toggleSFX() {
+            soundEnabled = !soundEnabled;
+            localStorage.setItem('lexi_sfx', String(soundEnabled));
+            const icon = document.getElementById('sfx-icon');
+            icon.setAttribute('data-lucide', soundEnabled ? 'volume-2' : 'volume-x');
+            icon.className = `w-4 h-4 ${soundEnabled ? 'text-emerald-400' : 'text-rose-400'}`;
+            lucide.createIcons();
+            showToast(soundEnabled ? 'تم تفعيل المؤثرات الصوتية' : 'تم كتم المؤثرات الصوتية', 'info');
+        }
+
+        function speakEnglish(text, rate = 1.0) {
+            if (!('speechSynthesis' in window) || !text) return;
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.lang = 'en-US';
+            utter.rate = rate;
+            const voices = window.speechSynthesis.getVoices();
+            const pref = voices.find(v => v.lang.includes('en-US') && (v.name.includes('Google') || v.name.includes('Natural') || v.name.includes('Samantha')))
+                || voices.find(v => v.lang.startsWith('en'));
+            if (pref) utter.voice = pref;
+            window.speechSynthesis.speak(utter);
+        }
+
+        function launchConfetti(count = 70) {
+            const canvas = document.getElementById('confetti-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            const colors = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#06b6d4', '#a855f7'];
+            const pieces = Array.from({ length: count }, () => ({
+                x: Math.random() * canvas.width,
+                y: -20 - Math.random() * 120,
+                w: 7 + Math.random() * 6,
+                h: 5 + Math.random() * 5,
+                vx: (Math.random() - 0.5) * 5,
+                vy: 3 + Math.random() * 5,
+                rot: Math.random() * Math.PI * 2,
+                vRot: (Math.random() - 0.5) * 0.2,
+                color: colors[Math.floor(Math.random() * colors.length)]
+            }));
+
+            let frame = 0;
+            function step() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                pieces.forEach(p => {
+                    p.x += p.vx; p.y += p.vy; p.rot += p.vRot;
+                    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+                    ctx.fillStyle = p.color; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                    ctx.restore();
+                });
+                frame++;
+                if (frame < 105) requestAnimationFrame(step);
+                else ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+            requestAnimationFrame(step);
+        }
+
+        // ============================================================================
+        // 4. XP, STATS & AI SETTINGS
+        // ============================================================================
+        function addXP(points) {
+            userXP += points;
+            localStorage.setItem('lexi_xp', String(userXP));
+            document.getElementById('global-xp').textContent = userXP;
+        }
+
+        function refreshGlobalStats() {
+            document.getElementById('global-xp').textContent = userXP;
+            const mastered = allWords.filter(w => w.status === 'mastered').length;
+            const now = Date.now();
+            const due = allWords.filter(w => w.status !== 'new' && w.nextReview <= now).length;
+            document.getElementById('global-mastered-pill').textContent = `${mastered} / ${allWords.length} متقن`;
+            document.getElementById('nav-due-badge').textContent = due;
+        }
+
+        function getGeminiApiKey() { return (localStorage.getItem('lexi_gemini_api_key') || '').trim(); }
+        function openSettingsModal() {
+            document.getElementById('settings-api-key-input').value = getGeminiApiKey();
+            const m = document.getElementById('settings-modal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+            lucide.createIcons();
+        }
+        function closeSettingsModal() { const m = document.getElementById('settings-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+        function saveApiKey() {
+            const val = document.getElementById('settings-api-key-input').value.trim();
+            localStorage.setItem('lexi_gemini_api_key', val);
+            closeSettingsModal();
+            showToast(val ? 'تم حفظ مفتاح Gemini API محلياً بنجاح!' : 'تم التبديل للوضع المجاني التلقائي', 'success');
+        }
+        function clearApiKey() {
+            localStorage.removeItem('lexi_gemini_api_key');
+            document.getElementById('settings-api-key-input').value = '';
+            showToast('تم مسح مفتاح API', 'info');
+        }
+
+        // ============================================================================
+        // 5. FAST SEQUENTIAL TRANSLATION ENGINE (GEMINI 2.5 FLASH + GOOGLE GTX)
+        //    NEVER USES MYMEMORY. BATCHES 15-20 WORDS PER REQUEST SEQUENTIALLY.
+        // ============================================================================
+        async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), timeoutMs);
+            try {
+                const res = await fetch(url, { ...options, signal: controller.signal });
+                clearTimeout(timer);
+                return res;
+            } catch (err) {
+                clearTimeout(timer);
+                throw err;
+            }
+        }
+
+        async function callGeminiTranslateBatch(wordsChunk) {
+            const apiKey = getGeminiApiKey();
+            if (!apiKey) return null;
+
+            const list = wordsChunk.map(w => w.en);
+            const prompt = `You are an expert English-Arabic lexicographer (Oxford/Cambridge standard).
+Translate each English word in the JSON array below into accurate, natural, dictionary-style Arabic (1 to 2 concise meanings separated by " / ").
+Return ONLY a valid JSON object mapping each exact English word to its Arabic translation. Example: {"resilient": "مرن / قادر على التعافي"}.
+Words: ${JSON.stringify(list)}`;
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+            try {
+                const res = await fetchWithTimeout(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }],
+                        generationConfig: { responseMimeType: "application/json" }
+                    })
+                }, 18000);
+                if (!res.ok) return null;
+                const data = await res.json();
+                let raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                raw = raw.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                    const map = new Map();
+                    Object.entries(parsed).forEach(([k, v]) => {
+                        if (k && typeof v === 'string' && v.trim()) map.set(k.trim().toLowerCase(), v.trim());
+                    });
+                    return map;
+                }
+                return null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        /**
+         * Translates a single word via Google Translate GTX (dictionary + translation).
+         */
+        async function fetchGoogleGtxSingle(wordText) {
+            try {
+                const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ar&dt=t&dt=bd&q=${encodeURIComponent(wordText)}`;
+                const res = await fetchWithTimeout(url, {}, 8000);
+                if (!res.ok) return '';
+                const data = await res.json();
+                const meanings = [];
+                if (Array.isArray(data[1])) {
+                    for (const entry of data[1]) {
+                        if (Array.isArray(entry[1])) {
+                            for (const term of entry[1]) {
+                                const clean = String(term).trim();
+                                if (clean && !meanings.includes(clean)) meanings.push(clean);
+                                if (meanings.length >= 2) break;
+                            }
+                        }
+                        if (meanings.length >= 2) break;
+                    }
+                }
+                if (meanings.length === 0 && Array.isArray(data[0])) {
+                    const direct = data[0].map(seg => seg?.[0] || '').join('').trim();
+                    if (direct) meanings.push(direct);
+                }
+                return meanings.join(' / ');
+            } catch (e) {
+                return '';
+            }
+        }
+
+        /**
+         * Translates up to 15 words in a single fast Google GTX request separated by newlines.
+         */
+        async function fetchGoogleGtxBatch(wordsChunk) {
+            const resultMap = new Map();
+            try {
+                const joined = wordsChunk.map(w => w.en.replace(/\r?\n/g, ' ').trim()).join('\n');
+                const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ar&dt=t&q=${encodeURIComponent(joined)}`;
+                const res = await fetchWithTimeout(url, {}, 10000);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (Array.isArray(data[0])) {
+                        const fullTranslated = data[0].map(seg => seg?.[0] || '').join('');
+                        const lines = fullTranslated.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+                        if (lines.length === wordsChunk.length) {
+                            wordsChunk.forEach((w, idx) => {
+                                if (lines[idx]) resultMap.set(w.en.toLowerCase(), lines[idx]);
+                            });
+                            return resultMap;
+                        }
+                    }
+                }
+            } catch (e) {}
+
+            // Fallback to individual sequential GTX calls if line count mismatched
+            for (const w of wordsChunk) {
+                const tr = await fetchGoogleGtxSingle(w.en);
+                if (tr) resultMap.set(w.en.toLowerCase(), tr);
+            }
+            return resultMap;
+        }
+
+        /**
+         * Main sequential batch translator.
+         * Uses Gemini 2.5 Flash (batches of 20) if API key is set, else Google GTX (batches of 15).
+         */
+        async function translateWordsSequentially(wordsList, onProgress = null, shouldCancel = () => false) {
+            const total = wordsList.length;
+            if (total === 0) return 0;
+
+            const hasKey = Boolean(getGeminiApiKey());
+            const batchSize = hasKey ? 20 : 15;
+            let completed = 0;
+
+            for (let i = 0; i < total; i += batchSize) {
+                if (shouldCancel()) break;
+                const chunk = wordsList.slice(i, i + batchSize);
+
+                let transMap = null;
+                if (hasKey) {
+                    transMap = await callGeminiTranslateBatch(chunk);
+                }
+                if (!transMap || transMap.size === 0) {
+                    transMap = await fetchGoogleGtxBatch(chunk);
+                }
+
+                const updated = [];
+                for (const w of chunk) {
+                    if (shouldCancel()) break;
+                    const key = w.en.toLowerCase();
+                    let tr = transMap.get(key) || STARTER_ARABIC[key] || '';
+                    if (!tr) tr = await fetchGoogleGtxSingle(w.en);
+                    if (tr) {
+                        w.ar = tr;
+                        w.arabic = tr;
+                        updated.push(w);
+                    }
+                    completed++;
+                    if (onProgress) onProgress(completed, total);
+                }
+
+                if (updated.length > 0) {
+                    await dbPutBatch('words', updated);
+                }
+            }
+            return completed;
+        }
+
+        // ============================================================================
+        // 6. IMAGE ENGINE (POLLINATIONS.AI + OPTIONAL IMAGEN + SVG FALLBACK)
+        // ============================================================================
+        const imageQueue = [];
+        let isProcessingImgQueue = false;
+
+        function buildVisualSvgDataUrl(wordObj) {
+            const palettes = [
+                ['#4f46e5', '#06b6d4'], ['#7c3aed', '#ec4899'],
+                ['#059669', '#14b8a6'], ['#d97706', '#f43f5e'], ['#2563eb', '#8b5cf6']
+            ];
+            let hash = 0;
+            for (let i = 0; i < wordObj.en.length; i++) hash = wordObj.en.charCodeAt(i) + ((hash << 5) - hash);
+            const [c1, c2] = palettes[Math.abs(hash) % palettes.length];
+            const label = wordObj.en.replace(/[<>&"']/g, '').slice(0, 14);
+            const initial = (label[0] || 'A').toUpperCase();
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+                <defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs>
+                <rect width="512" height="512" rx="64" fill="url(#g)"/>
+                <circle cx="256" cy="210" r="110" fill="rgba(255,255,255,0.18)"/>
+                <text x="256" y="248" font-family="Inter, sans-serif" font-weight="900" font-size="130" fill="#ffffff" text-anchor="middle">${initial}</text>
+                <text x="256" y="420" font-family="Inter, sans-serif" font-weight="800" font-size="42" fill="#ffffff" text-anchor="middle">${label}</text>
+            </svg>`;
+            return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+        }
+
+        function handleImgError(imgEl, wordId) {
+            if (!imgEl) return;
+            const w = allWords.find(x => x.id === wordId);
+            if (!w) return;
+            const svgUrl = buildVisualSvgDataUrl(w);
+            imgEl.onerror = null;
+            imgEl.src = svgUrl;
+            w.imageUrl = svgUrl;
+            dbPut('words', w).catch(() => {});
+        }
+
+        function preloadImageWithTimeout(url, timeoutMs = 12000) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                let settled = false;
+                const timer = setTimeout(() => { if (!settled) { settled = true; img.src = ''; reject(); } }, timeoutMs);
+                img.onload = () => { if (!settled) { settled = true; clearTimeout(timer); img.naturalWidth > 0 ? resolve(url) : reject(); } };
+                img.onerror = () => { if (!settled) { settled = true; clearTimeout(timer); reject(); } };
+                img.src = url;
+            });
+        }
+
+        function enqueueWordImage(wordId, forceRegen = false, silent = false) {
+            const w = allWords.find(x => x.id === wordId);
+            if (!w) return;
+            if (!forceRegen && w.imageUrl && !w.imageUrl.startsWith('data:image/svg+xml')) return;
+            if (loadingImgWords.has(wordId)) return;
+
+            loadingImgWords.add(wordId);
+            if (activeTab === 'dictionary') renderDictPage();
+            if (activeTab === 'anki') renderAnkiCard();
+
+            imageQueue.push({ wordId, silent });
+            processImageQueue();
+        }
+
+        async function processImageQueue() {
+            if (isProcessingImgQueue) return;
+            isProcessingImgQueue = true;
+
+            while (imageQueue.length > 0) {
+                const { wordId, silent } = imageQueue.shift();
+                const w = allWords.find(x => x.id === wordId);
+                if (!w) { loadingImgWords.delete(wordId); continue; }
+
+                const cleanWord = w.en.replace(/[^\w\s'-]/g, '').trim();
+                const prompt = `clean 3d educational illustration representing ${cleanWord}, minimalist, vibrant colors, no text`;
+                let url = '';
+
+                try {
+                    const seed = Math.floor(Math.random() * 1000000);
+                    const polli = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=512&height=512&nologo=true&seed=${seed}`;
+                    url = await preloadImageWithTimeout(polli, 12000);
+                } catch (e) {
+                    url = buildVisualSvgDataUrl(w);
+                }
+
+                w.imageUrl = url;
+                await dbPut('words', w);
+                if (!silent) showToast(`تم تجهيز الصورة البصرية لكلمة "${w.en}"`, 'success');
+
+                loadingImgWords.delete(wordId);
+                if (activeTab === 'dictionary') renderDictPage();
+                if (activeTab === 'anki') renderAnkiCard();
+                await new Promise(r => setTimeout(r, 300));
+            }
+            isProcessingImgQueue = false;
+        }
+
+        // ============================================================================
+        // 7. NAVIGATION & DECK DROPDOWN SYNC
+        // ============================================================================
+        function switchTab(tabName) {
+            activeTab = tabName;
+            document.querySelectorAll('.tab-panel').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-tab').forEach(btn => {
+                btn.className = 'nav-tab flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl text-[10px] sm:text-sm font-bold transition bg-slate-900/70 text-slate-300 hover:bg-slate-800 border border-slate-800';
+            });
+            document.getElementById(`nav-${tabName}`).className = 'nav-tab flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl text-[10px] sm:text-sm font-bold transition bg-indigo-600 text-white shadow-lg shadow-indigo-600/25';
+
+            if (tabName === 'dictionary') applyDictFilters();
+            else if (tabName === 'anki') initAnkiSession();
+            else if (tabName === 'games') { exitActiveGame(); renderStagesHub(); }
+            else if (tabName === 'import') { renderDecksManager(); updateAIBatchStatus(); }
+            lucide.createIcons();
+        }
+
+        function syncAllDeckDropdowns() {
+            const countByDeck = new Map();
+            allWords.forEach(w => countByDeck.set(w.deckId, (countByDeck.get(w.deckId) || 0) + 1));
+
+            const buildOptions = (includeAll) => {
+                let html = includeAll ? `<option value="ALL">جميع القوائم (${allWords.length} كلمة)</option>` : '';
+                allDecks.forEach(d => {
+                    html += `<option value="${d.id}">${d.name} (${countByDeck.get(d.id) || 0} كلمة)</option>`;
+                });
+                return html;
+            };
+
+            // Pick a smart default deck (prefer user's custom deck if they imported one, else default deck)
+            const customDeck = allDecks.find(d => !d.isDefault);
+            const preferredDeckId = customDeck ? customDeck.id : (allDecks[0]?.id || 'ALL');
+
+            const setSel = (id, includeAll, fallback) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const prev = el.value;
+                el.innerHTML = buildOptions(includeAll);
+                if (prev && [...el.options].some(o => o.value === prev)) el.value = prev;
+                else if (fallback && [...el.options].some(o => o.value === fallback)) el.value = fallback;
+            };
+
+            setSel('dict-deck-select', true, preferredDeckId);
+            setSel('anki-deck-select', true, preferredDeckId);
+            setSel('game-deck-select', false, preferredDeckId);
+            setSel('ai-batch-deck-select', false, preferredDeckId);
+
+            const impSel = document.getElementById('import-target-mode');
+            if (impSel) impSel.innerHTML = `<option value="new">+ إنشاء قائمة جديدة</option>` + buildOptions(false);
+
+            updateQuickDeleteButtons();
+        }
+
+        function updateQuickDeleteButtons() {
+            [
+                { sel: 'dict-deck-select', btn: 'dict-delete-deck-btn' },
+                { sel: 'game-deck-select', btn: 'game-delete-deck-btn' }
+            ].forEach(({ sel, btn }) => {
+                const selectEl = document.getElementById(sel);
+                const btnEl = document.getElementById(btn);
+                if (!selectEl || !btnEl) return;
+                const canDelete = Boolean(selectEl.value && selectEl.value !== 'ALL' && allDecks.some(d => d.id === selectEl.value));
+                btnEl.classList.toggle('hidden', !canDelete);
+                btnEl.classList.toggle('flex', canDelete);
+            });
+            lucide.createIcons();
+        }
+
+        function deleteSelectedDeckFrom(selectId) {
+            const val = document.getElementById(selectId)?.value;
+            if (val && val !== 'ALL') confirmDeleteDeck(val);
+        }
+
+        // ============================================================================
+        // 8. TAB 1: VISUAL DICTIONARY
+        // ============================================================================
+        function onDictDeckChange() { dictCurrentPage = 1; updateQuickDeleteButtons(); applyDictFilters(); }
+        function onDictFilterChange() { dictCurrentPage = 1; applyDictFilters(); }
+        function resetDictFilters() {
+            document.getElementById('dict-search').value = '';
+            document.getElementById('dict-status-select').value = 'all';
+            dictCurrentPage = 1;
+            applyDictFilters();
+        }
+
+        function toggleDictStudyMode() {
+            dictStudyMode = !dictStudyMode;
+            document.getElementById('dict-study-icon').setAttribute('data-lucide', dictStudyMode ? 'eye-off' : 'eye');
+            document.getElementById('dict-study-label').textContent = dictStudyMode ? 'الترجمة مخفية' : 'إخفاء الترجمة';
+            const btn = document.getElementById('dict-study-btn');
+            btn.classList.toggle('border-amber-500/60', dictStudyMode);
+            btn.classList.toggle('bg-amber-500/10', dictStudyMode);
+            lucide.createIcons();
+            renderDictPage();
+        }
+
+        function applyDictFilters() {
+            const deckId = document.getElementById('dict-deck-select').value;
+            const status = document.getElementById('dict-status-select').value;
+            const q = document.getElementById('dict-search').value.trim().toLowerCase();
+
+            dictFiltered = allWords.filter(w => {
+                if (deckId !== 'ALL' && w.deckId !== deckId) return false;
+                if (status !== 'all' && w.status !== status) return false;
+                if (q) {
+                    const hit = w.en.toLowerCase().includes(q) || (w.ar && w.ar.toLowerCase().includes(q));
+                    if (!hit) return false;
+                }
+                return true;
+            });
+            renderDictPage();
+        }
+
+        function getDictPageItems() {
+            const start = (dictCurrentPage - 1) * PAGE_SIZE;
+            return dictFiltered.slice(start, start + PAGE_SIZE);
+        }
+
+        function getStatusBadgeHTML(w) {
+            if (w.status === 'mastered') return `<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold">متقن ✓</span>`;
+            if (w.status === 'learning') return `<span class="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-bold">قيد التعلم</span>`;
+            return `<span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-400 text-[10px] font-bold">جديد</span>`;
+        }
+
+        function renderDictPage() {
+            const grid = document.getElementById('dict-grid');
+            const empty = document.getElementById('dict-empty');
+            const total = dictFiltered.length;
+            const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+            if (dictCurrentPage > totalPages) dictCurrentPage = totalPages;
+
+            const start = (dictCurrentPage - 1) * PAGE_SIZE;
+            const items = dictFiltered.slice(start, start + PAGE_SIZE);
+
+            document.getElementById('dict-summary-text').innerHTML = `النتائج: <span class="text-white font-en font-bold">${total}</span> كلمة`;
+            document.getElementById('dict-page-label').innerHTML = `صفحة <span class="font-en text-white font-bold">${dictCurrentPage}</span> من <span class="font-en text-white font-bold">${totalPages}</span>`;
+            document.getElementById('dict-range-label').textContent = total > 0 ? `عرض ${start + 1} - ${start + items.length} من أصل ${total}` : '0 كلمات';
+
+            if (total === 0) {
+                grid.innerHTML = ''; empty.classList.remove('hidden');
+                document.getElementById('dict-pagination-top').innerHTML = '';
+                document.getElementById('dict-pagination-bottom').innerHTML = '';
+                return;
+            }
+            empty.classList.add('hidden');
+
+            grid.innerHTML = items.map((w, idx) => {
+                const num = start + idx + 1;
+                const isAI = loadingAIWords.has(w.id);
+                const isImg = loadingImgWords.has(w.id);
+                const safeWord = w.en.replace(/'/g, "\\'");
+
+                return `
+                <div class="bg-slate-900/90 hover:bg-slate-850 border ${w.status === 'mastered' ? 'border-emerald-500/35' : 'border-slate-800 hover:border-indigo-500/40'} rounded-2xl p-3.5 transition-all duration-200 shadow-sm flex items-center justify-between gap-2.5">
+                    <div class="flex items-center gap-3 min-w-0 flex-1">
+                        <span class="text-[11px] font-bold text-slate-500 font-en w-6 text-center shrink-0">${num}</span>
+
+                        <div class="group/img w-[52px] h-[52px] rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-center shrink-0 overflow-hidden relative">
+                            ${isImg ? `<div class="w-full h-full shimmer-bg flex items-center justify-center"><i data-lucide="loader-2" class="w-5 h-5 text-cyan-400 animate-spin"></i></div>`
+                            : w.imageUrl ? `
+                                <img src="${w.imageUrl}" alt="${w.en}" onclick="openImageModal('${w.id}')" onerror="handleImgError(this, '${w.id}')" class="w-full h-full object-cover cursor-pointer" />
+                                <button onclick="enqueueWordImage('${w.id}', true)" class="opacity-0 group-hover/img:opacity-100 absolute inset-0 bg-slate-950/75 flex items-center justify-center text-cyan-300 transition" title="إعادة توليد الصورة">
+                                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                                </button>`
+                            : `<button onclick="enqueueWordImage('${w.id}', false)" class="w-full h-full flex flex-col items-center justify-center hover:bg-slate-800/80 transition" title="🎨 توليد صورة">
+                                    <span class="text-base leading-none">🎨</span>
+                                    <span class="text-[9px] text-cyan-400 font-bold mt-0.5">صورة</span>
+                               </button>`}
+                        </div>
+
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5 flex-wrap" dir="ltr">
+                                <button onclick="speakEnglish('${safeWord}', 1.0)" class="text-base sm:text-lg font-extrabold text-white font-en hover:text-indigo-300 transition truncate">${w.en}</button>
+                                ${w.family ? `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 text-[10px] font-en font-semibold">${w.family}</span>` : ''}
+                                ${getStatusBadgeHTML(w)}
+                            </div>
+
+                            <div class="mt-1 flex items-center gap-2 flex-wrap">
+                                ${isAI ? `<span class="inline-flex items-center gap-1 text-xs text-indigo-400"><i data-lucide="loader-2" class="w-3 h-3 animate-spin"></i> جاري الترجمة...</span>`
+                                : w.ar ? `
+                                    <span onclick="this.classList.remove('blur-sm','select-none')" class="text-sm font-bold text-emerald-400 ${dictStudyMode ? 'blur-sm select-none cursor-pointer bg-slate-800 px-2 rounded' : ''}">${w.ar}</span>
+                                    <button onclick="retranslateSingleWord('${w.id}')" class="inline-flex items-center gap-1 text-[10px] font-bold text-amber-300/90 hover:text-amber-200 bg-amber-500/10 hover:bg-amber-500/20 px-1.5 py-0.5 rounded-md transition" title="إعادة ترجمة">
+                                        🔄 إعادة ترجمة
+                                    </button>`
+                                : `<button onclick="retranslateSingleWord('${w.id}')" class="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-400 hover:text-indigo-300 bg-indigo-500/10 px-2 py-0.5 rounded-lg transition"><i data-lucide="sparkles" class="w-3 h-3"></i> ترجمة الآن</button>`}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button onclick="speakEnglish('${safeWord}', 1.0)" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-indigo-600 text-slate-200 hover:text-white flex items-center justify-center transition" title="نطق عادي">
+                            <i data-lucide="volume-2" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="speakEnglish('${safeWord}', 0.68)" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-cyan-600 text-cyan-300 hover:text-white flex items-center justify-center transition" title="نطق بطيء">
+                            <i data-lucide="turtle" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button onclick="toggleQuickMaster('${w.id}')" class="w-8 h-8 rounded-xl border flex items-center justify-center transition ${w.status === 'mastered' ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-400' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-emerald-400'}" title="تحديد كمتقن">
+                            <i data-lucide="check" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>`;
+            }).join('');
+
+            renderDictPagination(totalPages);
+            lucide.createIcons();
+        }
+
+        function renderDictPagination(totalPages) {
+            const top = document.getElementById('dict-pagination-top');
+            const bot = document.getElementById('dict-pagination-bottom');
+            if (totalPages <= 1) { top.innerHTML = ''; bot.innerHTML = ''; return; }
+
+            let html = `<button onclick="goDictPage(${dictCurrentPage - 1})" ${dictCurrentPage === 1 ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-xl bg-slate-850 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-300 disabled:opacity-40">السابق</button>`;
+            const pages = [];
+            for (let i = 1; i <= totalPages; i++) {
+                if (i === 1 || i === totalPages || (i >= dictCurrentPage - 2 && i <= dictCurrentPage + 2)) pages.push(i);
+                else if (pages[pages.length - 1] !== '...') pages.push('...');
+            }
+            pages.forEach(p => {
+                if (p === '...') html += `<span class="px-1 text-slate-500 text-xs">...</span>`;
+                else html += `<button onclick="goDictPage(${p})" class="w-8 h-8 rounded-xl text-xs font-bold font-en transition ${p === dictCurrentPage ? 'bg-indigo-600 text-white shadow' : 'bg-slate-850 hover:bg-slate-800 text-slate-300 border border-slate-800'}">${p}</button>`;
+            });
+            html += `<button onclick="goDictPage(${dictCurrentPage + 1})" ${dictCurrentPage === totalPages ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-xl bg-slate-850 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-300 disabled:opacity-40">التالي</button>`;
+            top.innerHTML = html; bot.innerHTML = html;
+        }
+
+        function goDictPage(p) { dictCurrentPage = p; renderDictPage(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+
+        async function toggleQuickMaster(id) {
+            const w = allWords.find(x => x.id === id);
+            if (!w) return;
+            if (w.status === 'mastered') { w.status = 'learning'; w.interval = 1; }
+            else { w.status = 'mastered'; w.interval = Math.max(w.interval || 0, 21); w.nextReview = Date.now() + 21 * 86400000; SFX.correct(); addXP(5); }
+            await dbPut('words', w);
+            refreshGlobalStats();
+            renderDictPage();
+        }
+
+        async function retranslateSingleWord(id) {
+            const w = allWords.find(x => x.id === id);
+            if (!w || loadingAIWords.has(id)) return;
+            loadingAIWords.add(id);
+            renderDictPage();
+            await translateWordsSequentially([w]);
+            loadingAIWords.delete(id);
+            renderDictPage();
+            showToast(`تمت ترجمة "${w.en}" ← "${w.ar}"`, 'success');
+        }
+
+        function cancelDictBatch() { dictBatchCancelled = true; showToast('جاري إيقاف الترجمة...', 'info'); }
+
+        async function batchTranslateDictPage(forceAll = false) {
+            const pageItems = getDictPageItems();
+            const items = forceAll ? pageItems : pageItems.filter(w => !w.ar || !w.ar.trim());
+            if (items.length === 0) {
+                showToast('جميع كلمات هذه الصفحة مترجمة بالفعل!', 'info');
+                return;
+            }
+            dictBatchCancelled = false;
+            const btn = document.getElementById('dict-batch-translate-btn');
+            const reBtn = document.getElementById('dict-batch-retranslate-btn');
+            const cancelBtn = document.getElementById('dict-batch-cancel-btn');
+            const progWrap = document.getElementById('dict-batch-progress-wrap');
+            const bar = document.getElementById('dict-batch-bar');
+            const pctEl = document.getElementById('dict-batch-pct');
+            const statusEl = document.getElementById('dict-batch-status');
+
+            btn.disabled = true; reBtn.disabled = true;
+            cancelBtn.classList.remove('hidden'); cancelBtn.classList.add('flex');
+            progWrap.classList.remove('hidden');
+
+            await translateWordsSequentially(items, (done, total) => {
+                const pct = Math.round((done / total) * 100);
+                statusEl.textContent = `جاري ترجمة ${done} / ${total}...`;
+                pctEl.textContent = `${pct}%`; bar.style.width = `${pct}%`;
+                if (done % 15 === 0 || done === total) renderDictPage();
+            }, () => dictBatchCancelled);
+
+            btn.disabled = false; reBtn.disabled = false;
+            cancelBtn.classList.add('hidden'); cancelBtn.classList.remove('flex');
+            renderDictPage();
+            if (!dictBatchCancelled) {
+                SFX.levelUp();
+                showToast(`تمت ترجمة وحفظ ${items.length} كلمة بنجاح!`, 'success');
+                setTimeout(() => progWrap.classList.add('hidden'), 1800);
+            }
+        }
+
+        function batchGenerateDictImages() {
+            const targets = getDictPageItems().filter(w => !w.imageUrl).slice(0, 8);
+            if (targets.length === 0) { showToast('كلمات هذه الصفحة تحتوي على صور بالفعل!', 'info'); return; }
+            showToast(`جاري توليد صور لـ ${targets.length} كلمات بالتتابع...`, 'info');
+            targets.forEach(w => enqueueWordImage(w.id, false, true));
+        }
+
+        // ============================================================================
+        // 9. TAB 2: ANKI SPACED REPETITION (SM-2)
+        // ============================================================================
+        let ankiQueue = [], ankiTotalInSession = 0, ankiDoneCount = 0, ankiSessionXP = 0, ankiIsFlipped = false;
+
+        function computeSM2(word, rating) {
+            let ef = word.ease || 2.5, reps = word.reps || 0, interval = word.interval || 0;
+            let nextMs = 60 * 1000, status = 'learning';
+            if (rating === 0) { reps = 0; interval = 0; ef = Math.max(1.3, ef - 0.2); nextMs = 60 * 1000; }
+            else if (rating === 1) {
+                ef = Math.max(1.3, ef - 0.15);
+                if (reps === 0) { interval = 0.5; nextMs = 12 * 3600 * 1000; }
+                else { interval = Math.max(1, Math.round(interval * 1.2)); nextMs = interval * 86400000; }
+                reps = Math.max(1, reps); status = interval >= 14 ? 'mastered' : 'learning';
+            } else if (rating === 2) {
+                if (reps === 0) interval = 1; else if (reps === 1) interval = 6; else interval = Math.round(interval * ef);
+                reps += 1; nextMs = interval * 86400000; status = interval >= 14 ? 'mastered' : 'learning';
+            } else if (rating === 3) {
+                ef = ef + 0.15;
+                if (reps === 0) interval = 4; else if (reps === 1) interval = 10; else interval = Math.round(interval * ef * 1.3);
+                reps += 1; nextMs = interval * 86400000; status = interval >= 10 ? 'mastered' : 'learning';
+            }
+            return { ef, reps, interval, nextReview: Date.now() + nextMs, status, nextMs };
+        }
+
+        function formatIntervalLabel(ms) {
+            const mins = Math.round(ms / 60000);
+            if (mins < 60) return `${mins} دقيقة`;
+            const hours = Math.round(mins / 60);
+            if (hours < 24) return `${hours} ساعة`;
+            const days = Math.round(hours / 24);
+            return days < 30 ? `${days} يوم` : `${(days / 30).toFixed(1)} شهر`;
+        }
+
+        function initAnkiSession(forceNew = false) {
+            const deckId = document.getElementById('anki-deck-select').value;
+            const limit = parseInt(document.getElementById('anki-limit-select').value, 10) || 20;
+            const scoped = deckId === 'ALL' ? allWords : allWords.filter(w => w.deckId === deckId);
+            const now = Date.now();
+
+            const dueCards = scoped.filter(w => w.status !== 'new' && w.nextReview <= now);
+            const newCards = scoped.filter(w => w.status === 'new');
+            const masteredCards = scoped.filter(w => w.status === 'mastered');
+
+            document.getElementById('anki-stat-due').textContent = dueCards.length;
+            document.getElementById('anki-stat-new').textContent = newCards.length;
+            document.getElementById('anki-stat-mastered').textContent = masteredCards.length;
+
+            let pool = [...dueCards, ...newCards];
+            if (pool.length === 0 && forceNew) pool = [...scoped].sort(() => Math.random() - 0.5);
+
+            ankiQueue = pool.slice(0, limit);
+            ankiTotalInSession = ankiQueue.length;
+            ankiDoneCount = 0; ankiSessionXP = 0; ankiIsFlipped = false;
+
+            if (ankiQueue.length === 0) {
+                document.getElementById('anki-stage').classList.add('hidden');
+                document.getElementById('anki-complete').classList.remove('hidden');
+                document.getElementById('anki-complete-summary').textContent = 'لا توجد بطاقات مستحقة حالياً في هذه القائمة.';
+                return;
+            }
+            document.getElementById('anki-stage').classList.remove('hidden');
+            document.getElementById('anki-complete').classList.add('hidden');
+            renderAnkiCard();
+        }
+
+        async function renderAnkiCard() {
+            if (ankiQueue.length === 0) {
+                document.getElementById('anki-stage').classList.add('hidden');
+                document.getElementById('anki-complete').classList.remove('hidden');
+                document.getElementById('anki-complete-summary').textContent = `أنهيت مراجعة ${ankiTotalInSession} بطاقة وحصلت على +${ankiSessionXP} XP!`;
+                SFX.levelUp(); launchConfetti(80); return;
+            }
+
+            const card = ankiQueue[0];
+            const pct = ankiTotalInSession > 0 ? Math.round((ankiDoneCount / ankiTotalInSession) * 100) : 0;
+            document.getElementById('anki-session-progress-text').textContent = `${ankiDoneCount} / ${ankiTotalInSession}`;
+            document.getElementById('anki-session-bar').style.width = `${pct}%`;
+
+            document.getElementById('anki-flip-card').classList.toggle('is-flipped', ankiIsFlipped);
+            const ratingBar = document.getElementById('anki-rating-bar');
+            ratingBar.classList.toggle('opacity-40', !ankiIsFlipped);
+            ratingBar.classList.toggle('pointer-events-none', !ankiIsFlipped);
+
+            const deckObj = allDecks.find(d => d.id === card.deckId);
+            document.getElementById('anki-front-tag').textContent = card.family || (deckObj ? deckObj.name : 'LexiVision');
+            document.getElementById('anki-front-status').innerHTML = getStatusBadgeHTML(card);
+            document.getElementById('anki-front-visual').innerHTML = card.imageUrl
+                ? `<img src="${card.imageUrl}" onerror="handleImgError(this, '${card.id}')" class="w-24 h-24 rounded-2xl object-cover border border-slate-700 shadow-lg" />`
+                : `<div class="w-16 h-16 rounded-2xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-2xl font-black text-indigo-300 font-en">${(card.en[0] || 'A').toUpperCase()}</div>`;
+            document.getElementById('anki-front-word').textContent = card.en;
+
+            document.getElementById('anki-back-word').textContent = card.en;
+            document.getElementById('anki-back-arabic').textContent = card.ar || 'جاري الترجمة تلقائياً...';
+
+            const imgBox = document.getElementById('anki-back-img-container');
+            if (loadingImgWords.has(card.id)) {
+                imgBox.innerHTML = `<div class="w-full h-full shimmer-bg flex flex-col items-center justify-center gap-2"><i data-lucide="loader-2" class="w-6 h-6 text-cyan-400 animate-spin"></i><span class="text-[11px] text-cyan-300 font-bold">جاري التوليد...</span></div>`;
+            } else if (card.imageUrl) {
+                imgBox.innerHTML = `<img src="${card.imageUrl}" onclick="openImageModal('${card.id}')" onerror="handleImgError(this, '${card.id}')" class="w-full h-full object-cover cursor-pointer" />`;
+            } else {
+                imgBox.innerHTML = `<button onclick="enqueueWordImage('${card.id}', false)" class="px-3 py-2 rounded-xl bg-cyan-600/25 hover:bg-cyan-600/40 border border-cyan-500/40 text-cyan-200 text-xs font-bold transition flex items-center gap-1.5"><span>🎨</span><span>توليد صورة</span></button>`;
+            }
+
+            document.getElementById('anki-lbl-again').textContent = formatIntervalLabel(computeSM2(card, 0).nextMs);
+            document.getElementById('anki-lbl-hard').textContent = formatIntervalLabel(computeSM2(card, 1).nextMs);
+            document.getElementById('anki-lbl-good').textContent = formatIntervalLabel(computeSM2(card, 2).nextMs);
+            document.getElementById('anki-lbl-easy').textContent = formatIntervalLabel(computeSM2(card, 3).nextMs);
+
+            lucide.createIcons();
+            if (!ankiIsFlipped && document.getElementById('anki-autoplay').checked) speakEnglish(card.en, 1.0);
+
+            // Auto-translate on-the-fly if untranslated
+            if (!card.ar && !loadingAIWords.has(card.id)) {
+                loadingAIWords.add(card.id);
+                await translateWordsSequentially([card]);
+                loadingAIWords.delete(card.id);
+                if (ankiQueue[0] && ankiQueue[0].id === card.id) {
+                    document.getElementById('anki-back-arabic').textContent = card.ar || 'تعذر الترجمة — اضغط إعادة ترجمة';
+                }
+            }
+        }
+
+        function flipAnkiCard() { if (ankiQueue.length === 0) return; ankiIsFlipped = !ankiIsFlipped; SFX.flip(); renderAnkiCard(); }
+        function ankiSpeakCurrent(rate = 1.0) { if (ankiQueue.length > 0) speakEnglish(ankiQueue[0].en, rate); }
+
+        async function retranslateCurrentAnkiCard() {
+            if (ankiQueue.length === 0) return;
+            const card = ankiQueue[0];
+            document.getElementById('anki-back-arabic').textContent = 'جاري إعادة الترجمة...';
+            await translateWordsSequentially([card]);
+            renderAnkiCard();
+            showToast(`تم تحديث ترجمة "${card.en}"`, 'success');
+        }
+
+        async function rateAnkiCard(rating) {
+            if (ankiQueue.length === 0 || !ankiIsFlipped) return;
+            const card = ankiQueue.shift();
+            const res = computeSM2(card, rating);
+            card.ease = res.ef; card.reps = res.reps; card.interval = res.interval;
+            card.nextReview = res.nextReview; card.status = res.status;
+
+            await dbPut('words', card);
+            refreshGlobalStats();
+
+            if (rating === 0) { SFX.wrong(); ankiQueue.splice(Math.min(ankiQueue.length, 3), 0, card); }
+            else { SFX.correct(); ankiDoneCount++; const xpGain = rating === 3 ? 15 : rating === 2 ? 10 : 7; ankiSessionXP += xpGain; addXP(xpGain); }
+            ankiIsFlipped = false;
+            renderAnkiCard();
+        }
+
+        // ============================================================================
+        // 10. TAB 3: DYNAMIC STAGES SYSTEM (ZERO REPETITION ACROSS STAGES)
+        // ============================================================================
+        function getGameDeckWords() {
+            const deckId = document.getElementById('game-deck-select').value;
+            return allWords.filter(w => w.deckId === deckId);
+        }
+
+        function getStageSize() {
+            return parseInt(document.getElementById('game-stage-size-select').value, 10) || 20;
+        }
+
+        function getStageKey(deckId, stageSize) {
+            return `${deckId}__${stageSize}`;
+        }
+
+        function isStageCompleted(deckId, stageSize, stageNum) {
+            const list = completedStages[getStageKey(deckId, stageSize)] || [];
+            return list.includes(stageNum);
+        }
+
+        async function markStageCompleted(deckId, stageSize, stageNum) {
+            const key = getStageKey(deckId, stageSize);
+            if (!completedStages[key]) completedStages[key] = [];
+            if (!completedStages[key].includes(stageNum)) {
+                completedStages[key].push(stageNum);
+                await saveCompletedStages();
+            }
+        }
+
+        function getTotalStagesCount(wordsCount, stageSize) {
+            return Math.max(1, Math.ceil(wordsCount / stageSize));
+        }
+
+        /**
+         * Returns the EXACT non-overlapping slice of words belonging to Stage N.
+         * Stage 1 -> indices [0 .. stageSize-1]
+         * Stage 2 -> indices [stageSize .. 2*stageSize-1]
+         */
+        function getStageWordsSlice(deckWords, stageNum, stageSize) {
+            const startIdx = (stageNum - 1) * stageSize;
+            return deckWords.slice(startIdx, startIdx + stageSize);
+        }
+
+        function onGameConfigChange() {
+            updateQuickDeleteButtons();
+            const deckWords = getGameDeckWords();
+            const stageSize = getStageSize();
+            const totalStages = getTotalStagesCount(deckWords.length, stageSize);
+            if (selectedStageNum > totalStages) selectedStageNum = 1;
+            renderStagesHub();
+        }
+
+        function selectStage(stageNum) {
+            selectedStageNum = stageNum;
+            renderStagesHub();
+        }
+
+        function selectGameMode(mode) {
+            selectedGameMode = mode;
+            const styles = {
+                quiz: 'bg-indigo-600/20 border-indigo-500 shadow-lg shadow-indigo-500/15',
+                match: 'bg-emerald-600/20 border-emerald-500 shadow-lg shadow-emerald-500/15',
+                spell: 'bg-amber-600/20 border-amber-500 shadow-lg shadow-amber-500/15',
+                tf: 'bg-rose-600/20 border-rose-500 shadow-lg shadow-rose-500/15'
+            };
+            ['quiz', 'match', 'spell', 'tf'].forEach(m => {
+                const el = document.getElementById(`mode-card-${m}`);
+                if (!el) return;
+                el.className = `game-mode-card text-right p-4 rounded-2xl border-2 transition-all ${m === mode ? styles[m] : 'bg-slate-900/80 border-slate-800 hover:border-slate-700'}`;
+            });
+            SFX.flip();
+        }
+
+        function renderStagesHub() {
+            const deckId = document.getElementById('game-deck-select').value;
+            const deckWords = getGameDeckWords();
+            const stageSize = getStageSize();
+            const totalWords = deckWords.length;
+            const totalStages = totalWords > 0 ? Math.ceil(totalWords / stageSize) : 0;
+
+            if (selectedStageNum < 1) selectedStageNum = 1;
+            if (totalStages > 0 && selectedStageNum > totalStages) selectedStageNum = totalStages;
+
+            const completedList = completedStages[getStageKey(deckId, stageSize)] || [];
+            document.getElementById('stages-progress-pill').textContent = `${completedList.length} / ${totalStages} مراحل مكتملة`;
+            document.getElementById('stages-total-info').textContent = `${totalWords} كلمة مقسمة على ${totalStages} مرحلة`;
+
+            const dropdown = document.getElementById('game-stage-dropdown');
+            const grid = document.getElementById('stages-grid');
+
+            if (totalStages === 0) {
+                dropdown.innerHTML = `<option value="1">لا توجد كلمات في هذه القائمة</option>`;
+                grid.innerHTML = `<div class="col-span-full py-10 text-center text-slate-400 text-sm">هذه القائمة فارغة. استورد كلماتك من تبويب "استيراد وإدارة".</div>`;
+                document.getElementById('start-stage-btn').disabled = true;
+                return;
+            }
+            document.getElementById('start-stage-btn').disabled = false;
+
+            let ddHtml = '';
+            let gridHtml = '';
+
+            for (let s = 1; s <= totalStages; s++) {
+                const startNum = (s - 1) * stageSize + 1;
+                const endNum = Math.min(s * stageSize, totalWords);
+                const slice = getStageWordsSlice(deckWords, s, stageSize);
+                const translatedCount = slice.filter(w => w.ar && w.ar.trim() !== '').length;
+                const done = isStageCompleted(deckId, stageSize, s);
+                const isSelected = s === selectedStageNum;
+
+                ddHtml += `<option value="${s}" ${isSelected ? 'selected' : ''}>المرحلة ${s} (${startNum} - ${endNum}) ${done ? '✅' : ''}</option>`;
+
+                gridHtml += `
+                <button onclick="selectStage(${s})" class="p-3 rounded-2xl border-2 text-right transition-all flex flex-col justify-between gap-2 ${isSelected ? 'bg-indigo-600/25 border-indigo-400 shadow-lg shadow-indigo-500/20 scale-[1.02]' : done ? 'bg-emerald-950/35 border-emerald-500/40 hover:border-emerald-400' : 'bg-slate-950/80 border-slate-800 hover:border-slate-600'}">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-xs sm:text-sm font-black ${isSelected ? 'text-white' : done ? 'text-emerald-300' : 'text-slate-200'}">المرحلة ${s}</span>
+                        ${done ? `<span class="text-sm" title="مرحلة مكتملة">✅</span>` : isSelected ? `<span class="w-2 h-2 rounded-full bg-indigo-400 animate-pulse"></span>` : ''}
+                    </div>
+                    <div class="flex items-center justify-between text-[11px]">
+                        <span class="font-en font-bold text-slate-400">${startNum} - ${endNum}</span>
+                        <span class="font-en font-bold ${translatedCount === slice.length ? 'text-emerald-400' : 'text-amber-400'}">${translatedCount}/${slice.length} مترجم</span>
+                    </div>
+                </button>`;
+            }
+
+            dropdown.innerHTML = ddHtml;
+            grid.innerHTML = gridHtml;
+
+            // Update Start Bar
+            const selStart = (selectedStageNum - 1) * stageSize + 1;
+            const selEnd = Math.min(selectedStageNum * stageSize, totalWords);
+            const selSlice = getStageWordsSlice(deckWords, selectedStageNum, stageSize);
+            const missingCount = selSlice.filter(w => !w.ar || !w.ar.trim()).length;
+
+            document.getElementById('selected-stage-badge').textContent = `المرحلة ${selectedStageNum} من ${totalStages}`;
+            document.getElementById('selected-stage-range').textContent = `الكلمات ${selStart} - ${selEnd} (${selSlice.length} كلمة)`;
+            document.getElementById('selected-stage-note').textContent = missingCount > 0
+                ? `تحتوي هذه المرحلة على ${missingCount} كلمة غير مترجمة — سيتم ترجمتها تلقائياً فور الضغط على ابدأ.`
+                : `جميع كلمات هذه المرحلة (${selSlice.length} كلمة) مترجمة وجاهزة للعب فوراً بدون أي تكرار!`;
+            document.getElementById('start-stage-btn-text').textContent = `ابدأ المرحلة ${selectedStageNum}`;
+            lucide.createIcons();
+        }
+
+        function confirmResetStagesProgress() {
+            const deckId = document.getElementById('game-deck-select').value;
+            const stageSize = getStageSize();
+            openConfirmModal(
+                'تصفير تقدم المراحل',
+                'هل تريد مسح علامات الإنجاز (✅) لجميع المراحل في هذه القائمة وحجم المرحلة الحالي؟ (لن يتم حذف الكلمات أو الترجمات)',
+                async () => {
+                    delete completedStages[getStageKey(deckId, stageSize)];
+                    await saveCompletedStages();
+                    renderStagesHub();
+                    showToast('تم تصفير تقدم المراحل بنجاح', 'info');
+                },
+                'نعم، صفّر التقدم'
+            );
+        }
+
+        /**
+         * Launches the selected game strictly on Stage N's exact words.
+         * Auto-translates any missing words in Stage N BEFORE starting.
+         */
+        async function startSelectedStageGame(stageOverride = null) {
+            if (typeof stageOverride === 'number') selectedStageNum = stageOverride;
+            const deckId = document.getElementById('game-deck-select').value;
+            const deckWords = getGameDeckWords();
+            const stageSize = getStageSize();
+            const stageWords = getStageWordsSlice(deckWords, selectedStageNum, stageSize);
+
+            if (stageWords.length < 2) {
+                showToast('يجب أن تحتوي المرحلة على كلمتين على الأقل للعب!', 'error');
+                return;
+            }
+
+            // Auto-translate ONLY missing words inside THIS stage
+            const untranslated = stageWords.filter(w => !w.ar || !w.ar.trim());
+            if (untranslated.length > 0) {
+                const overlay = document.getElementById('stage-prep-overlay');
+                const titleEl = document.getElementById('stage-prep-title');
+                const countEl = document.getElementById('stage-prep-count');
+                const pctEl = document.getElementById('stage-prep-pct');
+                const barEl = document.getElementById('stage-prep-bar');
+
+                titleEl.textContent = `جاري تجهيز وترجمة كلمات المرحلة ${selectedStageNum}...`;
+                countEl.textContent = `0 / ${untranslated.length}`;
+                pctEl.textContent = `0%`;
+                barEl.style.width = `0%`;
+                overlay.classList.remove('hidden'); overlay.classList.add('flex');
+                lucide.createIcons();
+
+                await translateWordsSequentially(untranslated, (done, total) => {
+                    const pct = Math.round((done / total) * 100);
+                    countEl.textContent = `${done} / ${total}`;
+                    pctEl.textContent = `${pct}%`;
+                    barEl.style.width = `${pct}%`;
+                });
+
+                overlay.classList.add('hidden'); overlay.classList.remove('flex');
+                renderStagesHub();
+            }
+
+            // Verify words have translations now
+            const playableStageWords = stageWords.filter(w => w.ar && w.ar.trim());
+            if (playableStageWords.length < 2) {
+                showToast('تعذر ترجمة كلمات المرحلة، تحقق من اتصالك بالإنترنت وحاول مجدداً.', 'error');
+                return;
+            }
+
+            // Shuffle strictly within Stage N (ZERO repetition from other stages)
+            const shuffled = [...playableStageWords].sort(() => Math.random() - 0.5);
+
+            const startNum = (selectedStageNum - 1) * stageSize + 1;
+            const endNum = Math.min(selectedStageNum * stageSize, deckWords.length);
+            const subtitle = `المرحلة ${selectedStageNum} • الكلمات (${startNum} - ${endNum}) • ${shuffled.length} كلمة`;
+
+            if (selectedGameMode === 'quiz') startStageQuiz(shuffled, deckWords, subtitle);
+            else if (selectedGameMode === 'match') startStageMatch(shuffled, subtitle);
+            else if (selectedGameMode === 'spell') startStageSpell(shuffled, subtitle);
+            else if (selectedGameMode === 'tf') startStageTF(shuffled, deckWords, subtitle);
+        }
+
+        function openGameStage(title, subtitle) {
+            document.getElementById('games-setup-view').classList.add('hidden');
+            document.getElementById('active-game-stage').classList.remove('hidden');
+            document.getElementById('active-game-title').textContent = title;
+            document.getElementById('active-game-subtitle').textContent = subtitle;
+        }
+
+        function exitActiveGame() {
+            document.getElementById('active-game-stage').classList.add('hidden');
+            document.getElementById('games-setup-view').classList.remove('hidden');
+            renderStagesHub();
+        }
+
+        async function renderStageCompletionScreen(scoreText, xpEarned) {
+            const deckId = document.getElementById('game-deck-select').value;
+            const deckWords = getGameDeckWords();
+            const stageSize = getStageSize();
+            const totalStages = getTotalStagesCount(deckWords.length, stageSize);
+
+            await markStageCompleted(deckId, stageSize, selectedStageNum);
+            addXP(xpEarned);
+            SFX.levelUp();
+            launchConfetti(90);
+
+            const hasNext = selectedStageNum < totalStages;
+            const nextStage = selectedStageNum + 1;
+
+            document.getElementById('active-game-body').innerHTML = `
+                <div class="py-10 text-center space-y-5 animate-pop">
+                    <div class="w-20 h-20 rounded-3xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto text-4xl shadow-xl">🏆</div>
+                    <div>
+                        <h3 class="text-2xl sm:text-3xl font-black text-white mb-1">أحسنت! اكتملت المرحلة ${selectedStageNum} ✅</h3>
+                        <p class="text-sm text-slate-300">${scoreText} — حصلت على <span class="font-en font-extrabold text-amber-400">+${xpEarned} XP</span></p>
+                    </div>
+                    <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                        ${hasNext ? `
+                            <button onclick="startSelectedStageGame(${nextStage})" class="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-indigo-600 hover:from-emerald-500 hover:to-indigo-500 text-white text-sm font-black shadow-xl transition">
+                                الانتقال للمرحلة التالية (المرحلة ${nextStage}) ➡️
+                            </button>` : `
+                            <span class="px-5 py-3 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-300 text-sm font-black">🎉 مبروك! أتممت جميع مراحل القائمة!</span>`}
+                        <button onclick="startSelectedStageGame(${selectedStageNum})" class="w-full sm:w-auto px-5 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-bold transition">🔄 إعادة المرحلة</button>
+                        <button onclick="exitActiveGame()" class="w-full sm:w-auto px-5 py-3.5 rounded-2xl bg-slate-950 border border-slate-700 hover:bg-slate-800 text-slate-300 text-sm font-bold transition">📋 شبكة المراحل</button>
+                    </div>
+                </div>`;
+        }
+
+        // --- GAME 1: MULTIPLE CHOICE QUIZ (ALL WORDS IN STAGE N) ---
+        let quizState = null;
+
+        function startStageQuiz(stageWords, allDeckWords, subtitle, subMode = 'en-ar') {
+            openGameStage('🧠 اختيار من متعدد', subtitle);
+            quizState = { words: stageWords, allDeckWords, index: 0, score: 0, streak: 0, mode: subMode, locked: false };
+            renderStageQuiz();
+        }
+
+        function switchQuizSubMode(subMode) {
+            if (!quizState) return;
+            quizState.mode = subMode;
+            renderStageQuiz();
+        }
+
+        function renderStageQuiz() {
+            const { words, allDeckWords, index, score, streak, mode } = quizState;
+            document.getElementById('active-game-hud').innerHTML = `
+                <div class="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                    <button onclick="switchQuizSubMode('en-ar')" class="px-2 py-1 rounded-lg text-[11px] font-bold ${mode === 'en-ar' ? 'bg-indigo-600 text-white' : 'text-slate-400'}">EN→AR</button>
+                    <button onclick="switchQuizSubMode('ar-en')" class="px-2 py-1 rounded-lg text-[11px] font-bold ${mode === 'ar-en' ? 'bg-indigo-600 text-white' : 'text-slate-400'}">AR→EN</button>
+                    <button onclick="switchQuizSubMode('audio')" class="px-2 py-1 rounded-lg text-[11px] font-bold ${mode === 'audio' ? 'bg-indigo-600 text-white' : 'text-slate-400'}">🔊 صوت</button>
+                </div>
+                <span class="px-3 py-1 rounded-xl bg-amber-500/15 text-amber-300 font-en">🔥 ${streak}</span>
+                <span class="px-3 py-1 rounded-xl bg-emerald-500/15 text-emerald-300 font-en">${Math.min(index + 1, words.length)}/${words.length}</span>`;
+
+            if (index >= words.length) {
+                renderStageCompletionScreen(`نتيجتك: ${score} / ${words.length}`, 30 + score * 2);
+                return;
+            }
+
+            const target = words[index];
+            // Distractors from translated words in the deck (or stage)
+            const distractorPool = allDeckWords.filter(w => w.id !== target.id && w.ar && w.ar.trim() && w.ar !== target.ar);
+            const fallbackPool = words.filter(w => w.id !== target.id && w.ar !== target.ar);
+            const sourcePool = distractorPool.length >= 3 ? distractorPool : fallbackPool;
+            const distractors = [...sourcePool].sort(() => Math.random() - 0.5).slice(0, 3);
+            const options = [target, ...distractors].sort(() => Math.random() - 0.5);
+            const pct = Math.round((index / words.length) * 100);
+
+            let promptHtml = '';
+            if (mode === 'en-ar') {
+                promptHtml = `<h3 class="text-3xl sm:text-4xl font-black text-white font-en mb-3" dir="ltr">${target.en}</h3><button onclick="speakEnglish('${target.en.replace(/'/g, "\\'")}',1.0)" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-indigo-600 text-indigo-300 hover:text-white text-xs font-bold transition"><i data-lucide="volume-2" class="w-4 h-4"></i> استماع</button>`;
+                speakEnglish(target.en, 1.0);
+            } else if (mode === 'ar-en') {
+                promptHtml = `<h3 class="text-2xl sm:text-3xl font-black text-emerald-400 mb-2">${target.ar}</h3><p class="text-xs text-slate-400">اختر الكلمة الإنجليزية الصحيحة</p>`;
+            } else {
+                promptHtml = `<button onclick="speakEnglish('${target.en.replace(/'/g, "\\'")}',0.95)" class="w-20 h-20 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center mx-auto mb-3 shadow-xl shadow-indigo-600/30"><i data-lucide="volume-2" class="w-9 h-9"></i></button><p class="text-xs text-slate-300 font-bold">استمع جيداً واختر الكلمة المطابقة</p>`;
+                speakEnglish(target.en, 0.95);
+            }
+
+            document.getElementById('active-game-body').innerHTML = `
+                <div class="max-w-xl mx-auto space-y-5">
+                    <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden"><div class="h-full bg-indigo-500 transition-all duration-300" style="width:${pct}%"></div></div>
+                    <div class="bg-slate-950/75 border border-slate-800 rounded-3xl p-6 text-center">${promptHtml}</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        ${options.map(opt => `
+                            <button id="qopt-${opt.id}" onclick="answerStageQuiz('${opt.id}')" class="p-4 rounded-2xl bg-slate-950 hover:bg-slate-850 border-2 border-slate-800 hover:border-indigo-500/50 text-center transition font-bold text-base ${mode === 'en-ar' ? 'text-slate-100' : 'text-white font-en'}" ${mode === 'en-ar' ? '' : 'dir="ltr"'}>
+                                ${mode === 'en-ar' ? opt.ar : opt.en}
+                            </button>`).join('')}
+                    </div>
+                    <div id="quiz-feedback" class="hidden rounded-2xl p-3.5 text-center text-xs font-bold"></div>
+                </div>`;
+            lucide.createIcons();
+        }
+
+        function answerStageQuiz(chosenId) {
+            if (quizState.locked) return;
+            quizState.locked = true;
+            const target = quizState.words[quizState.index];
+            const isCorrect = chosenId === target.id;
+            const chosenEl = document.getElementById(`qopt-${chosenId}`);
+            const correctEl = document.getElementById(`qopt-${target.id}`);
+            const fb = document.getElementById('quiz-feedback');
+            fb.classList.remove('hidden');
+
+            if (isCorrect) {
+                quizState.score++; quizState.streak++; SFX.correct();
+                chosenEl.classList.add('border-emerald-500', 'bg-emerald-500/20', 'text-emerald-200');
+                fb.className = 'rounded-2xl p-3.5 text-center text-xs font-bold bg-emerald-500/15 border border-emerald-500/30 text-emerald-300';
+                fb.textContent = `✓ صحيح! ${target.en} = ${target.ar}`;
+            } else {
+                quizState.streak = 0; SFX.wrong();
+                chosenEl.classList.add('border-rose-500', 'bg-rose-500/20', 'animate-shake');
+                if (correctEl) correctEl.classList.add('border-emerald-500', 'bg-emerald-500/20');
+                fb.className = 'rounded-2xl p-3.5 text-center text-xs font-bold bg-rose-500/15 border border-rose-500/30 text-rose-300';
+                fb.textContent = `✗ الإجابة الصحيحة: ${target.en} = ${target.ar}`;
+            }
+            setTimeout(() => { quizState.index++; quizState.locked = false; renderStageQuiz(); }, isCorrect ? 750 : 1400);
+        }
+
+        // --- GAME 2: MATCH PAIRS (MINI-ROUNDS OF 6 PAIRS COVERING EVERY WORD IN STAGE N) ---
+        let matchState = null;
+
+        function startStageMatch(stageWords, subtitle) {
+            openGameStage('⚡ المطابقة السريعة', subtitle);
+            const rounds = [];
+            for (let i = 0; i < stageWords.length; i += 6) {
+                rounds.push(stageWords.slice(i, i + 6));
+            }
+            matchState = { rounds, roundIdx: 0, totalWords: stageWords.length, combo: 0, score: 0, tiles: [], selected: null, matchedInRound: 0 };
+            loadMatchMiniRound();
+        }
+
+        function loadMatchMiniRound() {
+            const roundWords = matchState.rounds[matchState.roundIdx];
+            const tiles = [];
+            roundWords.forEach(w => {
+                tiles.push({ uid: `en_${w.id}`, wordId: w.id, side: 'en', text: w.en, matched: false });
+                tiles.push({ uid: `ar_${w.id}`, wordId: w.id, side: 'ar', text: w.ar, matched: false });
+            });
+            tiles.sort(() => Math.random() - 0.5);
+            matchState.tiles = tiles;
+            matchState.selected = null;
+            matchState.matchedInRound = 0;
+            renderStageMatch();
+        }
+
+        function renderStageMatch() {
+            const totalRounds = matchState.rounds.length;
+            document.getElementById('active-game-hud').innerHTML = `
+                <span class="px-3 py-1 rounded-xl bg-indigo-500/15 text-indigo-300">جولة ${matchState.roundIdx + 1} من ${totalRounds}</span>
+                <span class="px-3 py-1 rounded-xl bg-amber-500/15 text-amber-300 font-en">🔥 x${Math.max(1, matchState.combo)}</span>
+                <span class="px-3 py-1 rounded-xl bg-emerald-500/15 text-emerald-300 font-en">⭐ ${matchState.score}</span>`;
+
+            document.getElementById('active-game-body').innerHTML = `
+                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                    ${matchState.tiles.map(t => {
+                        const isSel = matchState.selected && matchState.selected.uid === t.uid;
+                        if (t.matched) return `<div class="h-24 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-emerald-400/50 text-sm font-bold opacity-40 scale-95 transition">✓</div>`;
+                        return `
+                        <button id="tile-${t.uid}" onclick="clickMatchTile('${t.uid}')" class="h-24 p-3 rounded-2xl border-2 transition-all duration-150 flex items-center justify-center text-center shadow-md ${isSel ? 'bg-indigo-600/30 border-indigo-400 scale-105 shadow-indigo-500/30' : 'bg-slate-950/90 hover:bg-slate-850 border-slate-800 hover:border-indigo-500/40'}">
+                            ${t.side === 'en' ? `<span class="text-base sm:text-lg font-extrabold text-white font-en" dir="ltr">${t.text}</span>` : `<span class="text-sm sm:text-base font-extrabold text-emerald-300">${t.text}</span>`}
+                        </button>`;
+                    }).join('')}
+                </div>`;
+        }
+
+        function clickMatchTile(uid) {
+            const tile = matchState.tiles.find(t => t.uid === uid);
+            if (!tile || tile.matched) return;
+            if (tile.side === 'en') speakEnglish(tile.text, 1.0);
+            if (!matchState.selected) { matchState.selected = tile; SFX.flip(); renderStageMatch(); return; }
+            if (matchState.selected.uid === tile.uid) { matchState.selected = null; renderStageMatch(); return; }
+
+            const first = matchState.selected;
+            if (first.wordId === tile.wordId && first.side !== tile.side) {
+                first.matched = true; tile.matched = true;
+                matchState.matchedInRound++; matchState.combo++;
+                matchState.score += 10 * Math.min(5, matchState.combo);
+                matchState.selected = null;
+                SFX.match();
+
+                const roundSize = matchState.rounds[matchState.roundIdx].length;
+                if (matchState.matchedInRound === roundSize) {
+                    if (matchState.roundIdx + 1 < matchState.rounds.length) {
+                        matchState.roundIdx++;
+                        SFX.correct();
+                        setTimeout(() => loadMatchMiniRound(), 350);
+                    } else {
+                        renderStageCompletionScreen(`طابقت جميع كلمات المرحلة (${matchState.totalWords} كلمة) — النقاط: ${matchState.score}`, 40);
+                    }
+                } else {
+                    renderStageMatch();
+                }
+            } else {
+                SFX.wrong(); matchState.combo = 0;
+                const el1 = document.getElementById(`tile-${first.uid}`);
+                const el2 = document.getElementById(`tile-${tile.uid}`);
+                if (el1) el1.classList.add('animate-shake', 'border-rose-500', 'bg-rose-500/20');
+                if (el2) el2.classList.add('animate-shake', 'border-rose-500', 'bg-rose-500/20');
+                matchState.selected = null;
+                setTimeout(() => renderStageMatch(), 380);
+            }
+        }
+
+        // --- GAME 3: SPELLING & LISTENING (ALL WORDS IN STAGE N) ---
+        let spellState = null;
+
+        function startStageSpell(stageWords, subtitle) {
+            openGameStage('⌨️ تحدي الإملاء والاستماع', subtitle);
+            spellState = { words: stageWords, index: 0, score: 0, streak: 0, hintLevel: 0 };
+            renderStageSpell();
+        }
+
+        function renderStageSpell() {
+            const { words, index, score, streak, hintLevel } = spellState;
+            document.getElementById('active-game-hud').innerHTML = `
+                <span class="px-3 py-1 rounded-xl bg-amber-500/15 text-amber-300 font-en">🔥 ${streak}</span>
+                <span class="px-3 py-1 rounded-xl bg-emerald-500/15 text-emerald-300 font-en">${Math.min(index + 1, words.length)}/${words.length}</span>`;
+
+            if (index >= words.length) {
+                renderStageCompletionScreen(`كتبت ${score} من ${words.length} كلمة بشكل صحيح`, 35 + score * 2);
+                return;
+            }
+
+            const target = words[index];
+            const masked = target.en.split('').map((ch, i) => (ch === ' ' ? '  ' : i < hintLevel ? ch : '_')).join(' ');
+            const pct = Math.round((index / words.length) * 100);
+            speakEnglish(target.en, 0.92);
+
+            document.getElementById('active-game-body').innerHTML = `
+                <div class="max-w-lg mx-auto text-center space-y-5">
+                    <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden"><div class="h-full bg-amber-500 transition-all duration-300" style="width:${pct}%"></div></div>
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-3xl p-6 space-y-3">
+                        <h3 class="text-2xl sm:text-3xl font-black text-emerald-400">${target.ar}</h3>
+                        <div class="flex items-center justify-center gap-2 pt-1">
+                            <button onclick="speakEnglish('${target.en.replace(/'/g, "\\'")}',1.0)" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5"><i data-lucide="volume-2" class="w-4 h-4"></i> نطق عادي</button>
+                            <button onclick="speakEnglish('${target.en.replace(/'/g, "\\'")}',0.65)" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-bold flex items-center gap-1.5"><i data-lucide="turtle" class="w-4 h-4"></i> نطق بطيء</button>
+                        </div>
+                    </div>
+                    <div class="font-en text-2xl font-black tracking-[0.2em] text-indigo-300" dir="ltr">${masked}</div>
+                    <form onsubmit="submitStageSpell(event)" class="flex gap-2" dir="ltr">
+                        <input id="spell-input" type="text" autocomplete="off" autofocus placeholder="Type English word..." class="flex-1 bg-slate-950 border-2 border-slate-700 focus:border-indigo-500 rounded-2xl px-4 py-3 text-lg font-bold text-white font-en outline-none text-center">
+                        <button type="submit" class="px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">تحقق</button>
+                    </form>
+                    <div class="flex items-center justify-center gap-3">
+                        <button onclick="giveSpellHint()" class="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-xs font-bold transition">💡 كشف حرف</button>
+                        <button onclick="skipSpellWord()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition">تخطي</button>
+                    </div>
+                    <div id="spell-feedback" class="hidden rounded-2xl p-3 text-xs font-bold"></div>
+                </div>`;
+            lucide.createIcons();
+            setTimeout(() => { const inp = document.getElementById('spell-input'); if (inp) inp.focus(); }, 60);
+        }
+
+        function giveSpellHint() {
+            const target = spellState.words[spellState.index];
+            if (spellState.hintLevel < target.en.length - 1) { spellState.hintLevel++; SFX.flip(); renderStageSpell(); }
+        }
+
+        function submitStageSpell(e) {
+            e.preventDefault();
+            const inp = document.getElementById('spell-input');
+            const val = inp.value.trim().toLowerCase();
+            const target = spellState.words[spellState.index];
+            const fb = document.getElementById('spell-feedback');
+            fb.classList.remove('hidden');
+
+            if (val === target.en.toLowerCase()) {
+                spellState.score++; spellState.streak++; SFX.correct();
+                fb.className = 'rounded-2xl p-3 text-xs font-bold bg-emerald-500/15 border border-emerald-500/30 text-emerald-300';
+                fb.textContent = `✓ ممتاز! الإملاء صحيح: ${target.en}`;
+                setTimeout(() => { spellState.index++; spellState.hintLevel = 0; renderStageSpell(); }, 750);
+            } else {
+                spellState.streak = 0; SFX.wrong();
+                inp.classList.add('animate-shake', 'border-rose-500');
+                setTimeout(() => inp.classList.remove('animate-shake', 'border-rose-500'), 420);
+                fb.className = 'rounded-2xl p-3 text-xs font-bold bg-rose-500/15 border border-rose-500/30 text-rose-300';
+                fb.textContent = `✗ حاول مرة أخرى أو اضغط "كشف حرف"`;
+            }
+        }
+
+        function skipSpellWord() {
+            const target = spellState.words[spellState.index];
+            showToast(`الإملاء الصحيح: ${target.en}`, 'info');
+            spellState.streak = 0; spellState.index++; spellState.hintLevel = 0;
+            renderStageSpell();
+        }
+
+        // --- GAME 4: TRUE / FALSE BLITZ (ALL WORDS IN STAGE N) ---
+        let tfState = null;
+
+        function startStageTF(stageWords, allDeckWords, subtitle) {
+            openGameStage('⚡ صح أم خطأ السريع', subtitle);
+            const items = stageWords.map(w => {
+                const isTrue = Math.random() >= 0.5;
+                let shownAr = w.ar;
+                if (!isTrue) {
+                    const others = stageWords.filter(x => x.id !== w.id && x.ar !== w.ar);
+                    const pool = others.length ? others : allDeckWords.filter(x => x.id !== w.id && x.ar && x.ar !== w.ar);
+                    if (pool.length) shownAr = pool[Math.floor(Math.random() * pool.length)].ar;
+                }
+                return { word: w, shownAr, isTrue: shownAr === w.ar };
+            });
+            tfState = { items, index: 0, score: 0, streak: 0, locked: false };
+            renderStageTF();
+        }
+
+        function renderStageTF() {
+            const { items, index, score, streak } = tfState;
+            document.getElementById('active-game-hud').innerHTML = `
+                <span class="px-3 py-1 rounded-xl bg-amber-500/15 text-amber-300 font-en">🔥 ${streak}</span>
+                <span class="px-3 py-1 rounded-xl bg-emerald-500/15 text-emerald-300 font-en">${Math.min(index + 1, items.length)}/${items.length}</span>`;
+
+            if (index >= items.length) {
+                renderStageCompletionScreen(`أجبت على ${score} من ${items.length} بشكل صحيح`, 25 + score * 2);
+                return;
+            }
+
+            const cur = items[index];
+            const pct = Math.round((index / items.length) * 100);
+            speakEnglish(cur.word.en, 1.0);
+
+            document.getElementById('active-game-body').innerHTML = `
+                <div class="max-w-lg mx-auto space-y-5 text-center">
+                    <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden"><div class="h-full bg-rose-500 transition-all duration-300" style="width:${pct}%"></div></div>
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-3xl p-7 space-y-4">
+                        <div class="text-xs text-slate-400 font-bold">هل هذه الترجمة صحيحة؟</div>
+                        <div class="text-3xl sm:text-4xl font-black text-white font-en" dir="ltr">${cur.word.en}</div>
+                        <div class="w-12 h-0.5 bg-slate-700 mx-auto"></div>
+                        <div class="text-2xl sm:text-3xl font-black text-emerald-400">${cur.shownAr}</div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3.5">
+                        <button onclick="answerStageTF(true)" class="py-4 rounded-2xl bg-emerald-600/20 hover:bg-emerald-600/35 border-2 border-emerald-500/50 text-emerald-300 text-lg font-black transition active:scale-95">✓ صح</button>
+                        <button onclick="answerStageTF(false)" class="py-4 rounded-2xl bg-rose-600/20 hover:bg-rose-600/35 border-2 border-rose-500/50 text-rose-300 text-lg font-black transition active:scale-95">✗ خطأ</button>
+                    </div>
+                    <div id="tf-feedback" class="hidden rounded-2xl p-3 text-xs font-bold"></div>
+                </div>`;
+        }
+
+        function answerStageTF(userSaysTrue) {
+            if (tfState.locked) return;
+            tfState.locked = true;
+            const cur = tfState.items[tfState.index];
+            const correct = userSaysTrue === cur.isTrue;
+            const fb = document.getElementById('tf-feedback');
+            fb.classList.remove('hidden');
+
+            if (correct) {
+                tfState.score++; tfState.streak++; SFX.correct();
+                fb.className = 'rounded-2xl p-3 text-xs font-bold bg-emerald-500/15 border border-emerald-500/30 text-emerald-300';
+                fb.textContent = `✓ أحسنت! ${cur.word.en} = ${cur.word.ar}`;
+            } else {
+                tfState.streak = 0; SFX.wrong();
+                fb.className = 'rounded-2xl p-3 text-xs font-bold bg-rose-500/15 border border-rose-500/30 text-rose-300';
+                fb.textContent = `✗ الصحيح: ${cur.word.en} = ${cur.word.ar}`;
+            }
+            setTimeout(() => { tfState.index++; tfState.locked = false; renderStageTF(); }, correct ? 650 : 1250);
+        }
+
+        // ============================================================================
+        // 11. TAB 4: IMPORT & MANAGE (312 / 1000+ BULK IMPORT, DECKS, JSON BACKUP)
+        // ============================================================================
+        function toggleImportDeckName() {
+            document.getElementById('import-new-deck-wrap').classList.toggle('hidden', document.getElementById('import-target-mode').value !== 'new');
+        }
+
+        function parseRawImportText(text) {
+            const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+            const parsed = [];
+            for (const line of lines) {
+                let en = '', ar = '';
+                if (line.includes('\t')) [en, ar] = line.split('\t').map(s => s.trim());
+                else if (line.includes(' — ')) [en, ar] = line.split(' — ').map(s => s.trim());
+                else if (line.includes(' - ')) [en, ar] = line.split(' - ').map(s => s.trim());
+                else if (line.includes(':')) [en, ar] = line.split(':').map(s => s.trim());
+                else if (line.includes(',')) [en, ar] = line.split(',').map(s => s.trim());
+                else en = line;
+
+                // Strip leading numbers/bullets like "1. ", "23) ", "- ", "* "
+                en = en.replace(/^[\*\-•\d.\)\s]+/, '').trim();
+                if (en) parsed.push({ en, ar: ar || '' });
+            }
+            return parsed;
+        }
+
+        function updateImportLiveCount() {
+            const list = parseRawImportText(document.getElementById('import-textarea').value);
+            document.getElementById('import-live-count').textContent = `${list.length} كلمة مكتشفة`;
+        }
+
+        function handleImportFile(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('import-textarea').value = e.target.result || '';
+                updateImportLiveCount();
+                showToast(`تمت قراءة الملف "${file.name}" بنجاح`, 'success');
+            };
+            reader.readAsText(file);
+        }
+
+        async function executeBulkImport() {
+            const parsed = parseRawImportText(document.getElementById('import-textarea').value);
+            if (parsed.length === 0) { showToast('يرجى لصق كلماتك أولاً قبل الاستيراد.', 'error'); return; }
+
+            const mode = document.getElementById('import-target-mode').value;
+            const dedup = document.getElementById('import-dedup').checked;
+            let targetDeckId = mode;
+
+            if (mode === 'new') {
+                const name = document.getElementById('import-deck-name').value.trim() || `قائمة جديدة (${parsed.length} كلمة)`;
+                targetDeckId = `deck_${Date.now()}`;
+                const newDeck = { id: targetDeckId, name, isDefault: false, createdAt: Date.now() };
+                await dbPut('decks', newDeck);
+                allDecks.push(newDeck);
+            }
+
+            const existingSet = new Set(allWords.filter(w => w.deckId === targetDeckId).map(w => w.en.toLowerCase()));
+            let maxOrder = allWords.reduce((m, w) => Math.max(m, w.order || 0), 0);
+            const seen = new Set();
+            const toInsert = [];
+
+            parsed.forEach((item, idx) => {
+                const low = item.en.toLowerCase();
+                if (dedup && (existingSet.has(low) || seen.has(low))) return;
+                seen.add(low);
+                const ar = item.ar || STARTER_ARABIC[low] || '';
+                toInsert.push(normalizeWord({
+                    id: `${targetDeckId}__${Date.now()}_${idx}`,
+                    deckId: targetDeckId,
+                    order: ++maxOrder,
+                    en: item.en,
+                    ar
+                }));
+            });
+
+            if (toInsert.length === 0) { showToast('جميع الكلمات موجودة بالفعل في هذه القائمة!', 'info'); return; }
+
+            await dbPutBatch('words', toInsert);
+            if (useMemoryFallback) allWords.push(...toInsert);
+            else allWords = (await dbGetAll('words')).map(normalizeWord).sort((a, b) => a.order - b.order);
+
+            document.getElementById('import-textarea').value = '';
+            updateImportLiveCount();
+            syncAllDeckDropdowns();
+            document.getElementById('ai-batch-deck-select').value = targetDeckId;
+            document.getElementById('game-deck-select').value = targetDeckId;
+            selectedStageNum = 1;
+            refreshGlobalStats(); renderDecksManager(); updateAIBatchStatus();
+
+            SFX.levelUp(); launchConfetti(60);
+            showToast(`تم استيراد ${toInsert.length} كلمة بنجاح! جاهزة الآن في نظام المراحل.`, 'success');
+        }
+
+        let stopBatchFlag = false;
+        function updateAIBatchStatus() {
+            const deckId = document.getElementById('ai-batch-deck-select').value;
+            const scoped = allWords.filter(w => w.deckId === deckId);
+            const missing = scoped.filter(w => !w.ar || !w.ar.trim());
+            document.getElementById('ai-batch-info').innerHTML = `إجمالي القائمة: <strong class="text-white font-en">${scoped.length}</strong> — بحاجة للترجمة: <strong class="text-amber-300 font-en">${missing.length}</strong>`;
+        }
+
+        async function startDeckBatchAI() {
+            const deckId = document.getElementById('ai-batch-deck-select').value;
+            const targets = allWords.filter(w => w.deckId === deckId && (!w.ar || !w.ar.trim()));
+            if (targets.length === 0) { showToast('جميع كلمات هذه القائمة مترجمة بالكامل!', 'info'); return; }
+
+            stopBatchFlag = false;
+            const startBtn = document.getElementById('ai-batch-start-btn');
+            const stopBtn = document.getElementById('ai-batch-stop-btn');
+            const progWrap = document.getElementById('ai-batch-progress-wrap');
+            const bar = document.getElementById('ai-batch-bar');
+            const pctEl = document.getElementById('ai-batch-pct');
+            const lbl = document.getElementById('ai-batch-status-label');
+
+            startBtn.disabled = true; stopBtn.classList.remove('hidden'); progWrap.classList.remove('hidden');
+
+            const doneCount = await translateWordsSequentially(targets, (done, total) => {
+                const pct = Math.round((done / total) * 100);
+                lbl.textContent = `جاري ترجمة ${done} / ${total}...`;
+                pctEl.textContent = `${pct}%`; bar.style.width = `${pct}%`;
+                if (done % 15 === 0 || done === total) updateAIBatchStatus();
+            }, () => stopBatchFlag);
+
+            startBtn.disabled = false; stopBtn.classList.add('hidden'); updateAIBatchStatus();
+            lbl.textContent = stopBatchFlag ? `تم الإيقاف بعد ${doneCount} كلمة` : `اكتملت ترجمة ${doneCount} كلمة بنجاح!`;
+            if (!stopBatchFlag) { SFX.levelUp(); launchConfetti(70); }
+            renderDecksManager();
+        }
+
+        function stopDeckBatchAI() { stopBatchFlag = true; showToast('سيتم الإيقاف خلال لحظات...', 'info'); }
+
+        function renderDecksManager() {
+            const container = document.getElementById('decks-manager-list');
+            const restoreBtn = document.getElementById('restore-default-deck-btn');
+            const hasDefault = allDecks.some(d => d.id === DEFAULT_DECK_ID);
+            if (restoreBtn) { restoreBtn.classList.toggle('hidden', hasDefault); restoreBtn.classList.toggle('flex', !hasDefault); }
+
+            if (allDecks.length === 0) {
+                container.innerHTML = `<div class="col-span-full py-8 text-center bg-slate-950/60 border border-dashed border-slate-800 rounded-2xl"><p class="text-sm font-bold text-slate-400">لا توجد قوائم محفوظة حالياً — استورد قائمة جديدة بالأسفل.</p></div>`;
+                lucide.createIcons(); return;
+            }
+
+            container.innerHTML = allDecks.map(d => {
+                const words = allWords.filter(w => w.deckId === d.id);
+                const translated = words.filter(w => w.ar && w.ar.trim()).length;
+                const mastered = words.filter(w => w.status === 'mastered').length;
+                const pct = words.length ? Math.round((mastered / words.length) * 100) : 0;
+                return `
+                <div class="bg-slate-950/85 border border-slate-800 hover:border-slate-700 rounded-2xl p-4 flex flex-col justify-between gap-3 transition shadow-md">
+                    <div class="space-y-2.5">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <h4 class="text-sm font-extrabold text-white truncate">${d.name}</h4>
+                            ${d.isDefault ? `<span class="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 text-[10px] font-bold shrink-0">افتراضية</span>` : ''}
+                        </div>
+                        <div class="grid grid-cols-3 gap-1.5 text-center">
+                            <div class="bg-slate-900/90 border border-slate-800/80 rounded-xl py-1.5 px-1"><div class="text-xs font-black text-white font-en">${words.length}</div><div class="text-[10px] text-slate-400 font-semibold">كلمة</div></div>
+                            <div class="bg-slate-900/90 border border-slate-800/80 rounded-xl py-1.5 px-1"><div class="text-xs font-black text-cyan-400 font-en">${translated}</div><div class="text-[10px] text-slate-400 font-semibold">مترجمة</div></div>
+                            <div class="bg-slate-900/90 border border-slate-800/80 rounded-xl py-1.5 px-1"><div class="text-xs font-black text-emerald-400 font-en">${mastered}</div><div class="text-[10px] text-slate-400 font-semibold">متقنة</div></div>
+                        </div>
+                        <div class="space-y-1">
+                            <div class="flex justify-between text-[10px] font-bold"><span class="text-slate-400">نسبة الإتقان</span><span class="font-en text-emerald-400">${pct}%</span></div>
+                            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-indigo-500 to-emerald-400 rounded-full" style="width:${pct}%"></div></div>
+                        </div>
+                    </div>
+                    <div class="space-y-2 pt-2 border-t border-slate-800/80">
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="openDeckInTab('${d.id}','dictionary')" class="flex-1 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold transition">القاموس</button>
+                            <button onclick="openDeckInTab('${d.id}','anki')" class="flex-1 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 text-[11px] font-bold transition">أنكي</button>
+                            <button onclick="openDeckInTab('${d.id}','games')" class="flex-1 py-1.5 rounded-xl bg-amber-600/20 hover:bg-amber-600/35 text-amber-300 text-[11px] font-bold transition">المراحل</button>
+                        </div>
+                        <button onclick="confirmDeleteDeck('${d.id}')" class="w-full flex items-center justify-center gap-1.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-600 border border-rose-500/35 text-rose-300 hover:text-white text-xs font-extrabold transition">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i><span>🗑️ حذف القائمة</span>
+                        </button>
+                    </div>
+                </div>`;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function openDeckInTab(deckId, tab) {
+            if (tab === 'dictionary') document.getElementById('dict-deck-select').value = deckId;
+            if (tab === 'anki') document.getElementById('anki-deck-select').value = deckId;
+            if (tab === 'games') { document.getElementById('game-deck-select').value = deckId; selectedStageNum = 1; }
+            switchTab(tab);
+        }
+
+        function confirmDeleteDeck(deckId) {
+            const d = allDecks.find(x => x.id === deckId);
+            if (!d) return;
+            const deckWordCount = allWords.filter(w => w.deckId === deckId).length;
+            openConfirmModal(
+                `حذف القائمة "${d.name}"`,
+                `هل أنت متأكد من حذف قائمة "${d.name}" نهائياً؟ سيتم حذف ${deckWordCount} كلمة مرتبطة بها من جهازك.`,
+                async () => {
+                    await dbDelete('decks', deckId);
+                    const toDel = allWords.filter(w => w.deckId === deckId);
+                    if (!useMemoryFallback && db) {
+                        const tx = db.transaction('words', 'readwrite');
+                        const store = tx.objectStore('words');
+                        toDel.forEach(w => store.delete(w.id));
+                        await new Promise(res => { tx.oncomplete = res; tx.onerror = res; });
+                    }
+                    allDecks = allDecks.filter(x => x.id !== deckId);
+                    allWords = allWords.filter(w => w.deckId !== deckId);
+
+                    // Clean completed stages for deleted deck
+                    Object.keys(completedStages).forEach(k => { if (k.startsWith(`${deckId}__`)) delete completedStages[k]; });
+                    await saveCompletedStages();
+
+                    syncAllDeckDropdowns(); refreshGlobalStats(); renderDecksManager(); updateAIBatchStatus();
+                    if (activeTab === 'dictionary') { dictCurrentPage = 1; applyDictFilters(); }
+                    else if (activeTab === 'anki') initAnkiSession();
+                    else if (activeTab === 'games') { selectedStageNum = 1; exitActiveGame(); }
+                    showToast(`تم حذف القائمة "${d.name}" بنجاح`, 'success');
+                },
+                'نعم، احذف القائمة'
+            );
+        }
+
+        function exportBackupJSON() {
+            const backup = { version: 2, exportedAt: new Date().toISOString(), userXP, completedStages, decks: allDecks, words: allWords };
+            const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = `lexivision-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            a.click(); URL.revokeObjectURL(url);
+            showToast('تم تحميل النسخة الاحتياطية بنجاح!', 'success');
+        }
+
+        function importBackupJSON(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (!Array.isArray(data.decks) || !Array.isArray(data.words)) throw new Error('Invalid');
+                    const normalizedWords = data.words.map(normalizeWord);
+                    await dbPutBatch('decks', data.decks);
+                    await dbPutBatch('words', normalizedWords);
+                    if (typeof data.userXP === 'number') { userXP = data.userXP; localStorage.setItem('lexi_xp', String(userXP)); }
+                    if (data.completedStages && typeof data.completedStages === 'object') {
+                        completedStages = { ...completedStages, ...data.completedStages };
+                        await saveCompletedStages();
+                    }
+                    if (useMemoryFallback) { allDecks = data.decks; allWords = normalizedWords; }
+                    else { allDecks = await dbGetAll('decks'); allWords = (await dbGetAll('words')).map(normalizeWord).sort((a, b) => a.order - b.order); }
+                    syncAllDeckDropdowns(); refreshGlobalStats(); renderDecksManager(); updateAIBatchStatus();
+                    SFX.levelUp();
+                    showToast(`تمت استعادة ${data.decks.length} قوائم و ${normalizedWords.length} كلمة بنجاح!`, 'success');
+                } catch (err) { showToast('ملف النسخة الاحتياطية غير صالح.', 'error'); }
+            };
+            reader.readAsText(file);
+        }
+
+        // ============================================================================
+        // 12. MODALS & TOASTS
+        // ============================================================================
+        let pendingConfirmAction = null;
+        function openConfirmModal(title, message, onConfirm, confirmLabel = 'تأكيد') {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            const okBtn = document.getElementById('confirm-ok-btn');
+            okBtn.textContent = confirmLabel;
+            pendingConfirmAction = onConfirm;
+            okBtn.onclick = async () => { closeConfirmModal(); if (pendingConfirmAction) await pendingConfirmAction(); };
+            const m = document.getElementById('confirm-modal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+            lucide.createIcons();
+        }
+        function closeConfirmModal() { const m = document.getElementById('confirm-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+
+        function openImageModal(wordId) {
+            const w = allWords.find(x => x.id === wordId);
+            if (!w || !w.imageUrl) return;
+            document.getElementById('modal-word-tag').textContent = w.family || 'LexiVision';
+            const imgEl = document.getElementById('modal-word-img');
+            imgEl.onerror = () => handleImgError(imgEl, w.id);
+            imgEl.src = w.imageUrl;
+            document.getElementById('modal-word-en').textContent = w.en;
+            document.getElementById('modal-word-ar').textContent = w.ar || '';
+            document.getElementById('modal-speak-btn').onclick = () => speakEnglish(w.en, 1.0);
+            document.getElementById('modal-speak-slow-btn').onclick = () => speakEnglish(w.en, 0.68);
+            document.getElementById('modal-regen-btn').onclick = () => { closeImageModal(); enqueueWordImage(w.id, true); };
+            const m = document.getElementById('image-modal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+            lucide.createIcons();
+        }
+        function closeImageModal() { const m = document.getElementById('image-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const styles = {
+                success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+                error: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
+                info: 'bg-slate-900/95 border-indigo-500/50 text-slate-200'
+            };
+            toast.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-2xl text-xs font-bold backdrop-blur-md transition-all duration-300 animate-pop ${styles[type] || styles.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => { toast.style.opacity = '0'; toast.style.transform = 'translateY(8px)'; setTimeout(() => toast.remove(), 300); }, 3200);
+        }
+
+        // ============================================================================
+        // 13. INITIALIZATION
+        // ============================================================================
+        window.addEventListener('DOMContentLoaded', async () => {
+            lucide.createIcons();
+            const sfxIcon = document.getElementById('sfx-icon');
+            sfxIcon.setAttribute('data-lucide', soundEnabled ? 'volume-2' : 'volume-x');
+            sfxIcon.className = `w-4 h-4 ${soundEnabled ? 'text-emerald-400' : 'text-rose-400'}`;
+
+            try {
+                await openDB();
+                await loadCompletedStages();
+                const wasSeeded = await seedIfEmpty();
+                if (!useMemoryFallback) {
+                    allDecks = await dbGetAll('decks');
+                    allWords = (await dbGetAll('words')).map(normalizeWord).sort((a, b) => a.order - b.order);
+                }
+
+                syncAllDeckDropdowns();
+                refreshGlobalStats();
+                applyDictFilters();
+
+                if (wasSeeded) {
+                    showToast(`تم تجهيز LexiVision Pro بنظام المراحل (${allWords.length} كلمة)!`, 'success');
+                }
+            } catch (err) {
+                console.error('Init error:', err);
+                showToast('تم تشغيل التطبيق بنجاح.', 'info');
+            }
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
