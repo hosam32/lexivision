@@ -1358,7 +1358,7 @@
             similar: { ar: "مشابه / مماثل", pos: "صفة", exEn: "Mars and Earth share several similar features.", exAr: "يشترك المريخ والأرض في عدة سمات متشابهة." },
             simulate: { ar: "يحاكي / يقلّد", pos: "فعل", exEn: "Flight simulators train pilots safely.", exAr: "تدرب أجهزة محاكاة الطيران الطيارين بأمان." },
             site: { ar: "موقع / مكان", pos: "اسم", exEn: "Archaeologists excavated the ancient temple site.", exAr: "نقب علماء الآثار في موقع المعبد القديم." },
-            so-called: { ar: "ما يُسمّى بـ", pos: "صفة", exEn: "The so-called miracle cure failed clinical tests.", exAr: "فشل ما يُسمى بالعلاج المعجزة في الاختبارات السريرية." },
+           "so-called": { ar: "ما يُسمّى بـ", pos: "صفة", exEn: "The so-called miracle cure failed clinical tests.", exAr: "فشل ما يُسمى بالعلاج المعجزة في الاختبارات السريرية." },
             sole: { ar: "وحيد / حصري", pos: "صفة", exEn: "Sunlight is the sole energy source for most plants.", exAr: "ضوء الشمس هو المصدر الوحيد للطاقة لمعظم النباتات." },
             somewhat: { ar: "إلى حد ما", pos: "ظرف", exEn: "The results were somewhat unexpected.", exAr: "كانت النتائج غير متوقعة إلى حد ما." },
             source: { ar: "مصدر / منبع", pos: "اسم", exEn: "Always verify the source of online information.", exAr: "تحقق دائماً من مصدر المعلومات على الإنترنت." },
@@ -3575,7 +3575,7 @@ Words: ${JSON.stringify(list)}`;
         // 14. INITIALIZATION
         // ============================================================================
         window.addEventListener('DOMContentLoaded', async () => {
-            lucide.createIcons();
+           if (window.lucide) lucide.createIcons();
             const sfxIcon = document.getElementById('sfx-icon');
             sfxIcon.setAttribute('data-lucide', soundEnabled ? 'volume-2' : 'volume-x');
             sfxIcon.className = `w-4 h-4 ${soundEnabled ? 'text-emerald-400' : 'text-rose-400'}`;
@@ -3601,7 +3601,7 @@ Words: ${JSON.stringify(list)}`;
                 console.error('Init error:', err);
                 showToast('تم تشغيل التطبيق بنجاح.', 'info');
             }
-            lucide.createIcons();
+            if (window.lucide) lucide.createIcons();
         });
     </script>
 </body>
