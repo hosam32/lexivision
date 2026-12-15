@@ -6193,6 +6193,290 @@ Return ONLY a valid JSON object with these keys:
                 console.error('Init error:', err);
                 showToast('تم تشغيل التطبيق بنجاح.', 'info');
             }
+        // Smart Word Families & PTE Topic Filter Engine
+let dictSearchMode = 'normal';
+let selectedFamilyFilter = null;
+let selectedGameSubfilter = 'ALL';
+
+const PTE_TOPICS = [
+    { id: 'science_tech', label: '🔬 العلوم والتكنولوجيا', kw: ['solar', 'magnetic', 'quantum', 'algorithm', 'cybersecurity', 'automation', 'simulate', 'empirical'] },
+    { id: 'env_agri', label: '🌍 البيئة والمناخ', kw: ['ecosystem', 'biodiversity', 'sustainable', 'climate', 'carbon', 'pollution', 'warming'] },
+    { id: 'health_med', label: '🩺 الطب والصحة', kw: ['disease', 'chronic', 'cardiovascular', 'obesity', 'diabetes', 'metabolism', 'vaccines'] },
+    { id: 'psych_human', label: '🧠 علم النفس والسلوك', kw: ['cognitive', 'perception', 'empathy', 'resilience', 'stereotype', 'trauma', 'bias'] },
+    { id: 'econ_business', label: '💼 الاقتصاد والأعمال', kw: ['financial', 'inflation', 'recession', 'monopoly', 'revenue', 'overhead', 'equity'] },
+    { id: 'edu_academic', label: '🎓 التعليم والأكاديميا', kw: ['academic', 'curriculum', 'faculty', 'dissertation', 'bibliography', 'citation'] },
+    { id: 'society_law', label: '🏛️ المجتمع والقانون', kw: ['society', 'sociology', 'governance', 'legislation', 'constitution', 'policy'] }
+];
+
+function detectTopic(w) {
+    const text = `${w.en || ''} ${w.exEn || ''}`.toLowerCase();
+    for (const top of PTE_TOPICS) {
+        if (top.kw.some(kw => text.includes(kw))) return top;
+    }
+    return { id: 'general', label: '📘 مفردات عامة' };
+}
+
+// 1. القاموس: البحث بالعائلات والنهايات
+function toggleDictSearchMode(forceMode = null) {
+    dictSearchMode = forceMode || (dictSearchMode === 'normal' ? 'family' : 'normal');
+    selectedFamilyFilter = null;
+    const btn = document.getElementById('dict-search-mode-btn');
+    const input = document.getElementById('dict-search');
+
+    if (dictSearchMode === 'family') {
+        btn.className = 'shrink-0 px-2.5 py-2.5 rounded-xl bg-emerald-600 text-white text-[11px] font-extrabold flex items-center gap-1';
+        input.placeholder = 'اختر أو اكتب نهاية (tion, ed, ack)...';
+        renderFamilyDropdown('');
+        document.getElementById('dict-family-dropdown')?.classList.remove('hidden');
+    } else {
+        btn.className = 'shrink-0 px-2.5 py-2.5 rounded-xl bg-indigo-600/20 text-indigo-300 text-[11px] font-extrabold flex items-center gap-1';
+        input.placeholder = 'ابحث بالإنجليزية أو العربية...';
+        document.getElementById('dict-family-dropdown')?.classList.add('hidden');
+    }
+    input.value = '';
+    document.getElementById('dict-search-clear')?.classList.add('hidden');
+    dictCurrentPage = 1;
+    applyDictFilters();
+}
+
+function onDictSearchFocus() {
+    if (dictSearchMode === 'family') {
+        renderFamilyDropdown(document.getElementById('dict-search').value.trim());
+        document.getElementById('dict-family-dropdown')?.classList.remove('hidden');
+    }
+}
+
+function onDictSearchInput() {
+    const input = document.getElementById('dict-search');
+    const q = input.value.trim();
+    document.getElementById('dict-search-clear')?.classList.toggle('hidden', !q);
+    if (dictSearchMode === 'family') {
+        selectedFamilyFilter = null;
+        renderFamilyDropdown(q);
+        document.getElementById('dict-family-dropdown')?.classList.remove('hidden');
+    }
+    dictCurrentPage = 1;
+    applyDictFilters();
+}
+
+function clearDictSearchInput() {
+    const input = document.getElementById('dict-search');
+    input.value = '';
+    selectedFamilyFilter = null;
+    document.getElementById('dict-search-clear')?.classList.add('hidden');
+    if (dictSearchMode === 'family') {
+        renderFamilyDropdown('');
+        document.getElementById('dict-family-dropdown')?.classList.remove('hidden');
+    }
+    dictCurrentPage = 1;
+    applyDictFilters();
+}
+
+function getAnalyzedFamilies(query = '') {
+    const deckId = document.getElementById('dict-deck-select').value;
+    const scoped = deckId === 'ALL' ? allWords : allWords.filter(w => w.deckId === deckId);
+    const cleanQ = query.toLowerCase().replace(/^-+/, '').trim();
+    const map = new Map();
+
+    scoped.forEach(w => {
+        if (w.family) {
+            const key = `seed::${w.family.toLowerCase()}`;
+            if (!map.has(key)) map.set(key, { type: 'seed', value: w.family, label: `عائلة ${w.family}`, count: 0 });
+            map.get(key).count++;
+        }
+    });
+
+    const common = ['tion', 'sion', 'ment', 'hood', 'ness', 'ity', 'ance', 'ence', 'ism', 'ist', 'able', 'ible', 'ous', 'ive', 'al', 'ic', 'ful', 'less', 'ed', 'ing', 'ly', 'er', 'or', 'ack', 'ain', 'ake', 'all', 'ame', 'ank', 'ash', 'ay', 'eat', 'eel', 'eep', 'eet', 'ell', 'ent', 'est', 'ice', 'ick', 'ide', 'ight', 'ill', 'ine', 'ink', 'ip', 'oat', 'ock', 'ook', 'oom', 'oon', 'ore', 'orn', 'ought', 'ould', 'ouse', 'out', 'own', 'uck', 'ump', 'unk'];
+
+    common.forEach(suf => {
+        const cnt = scoped.filter(w => {
+            const l = w.en.toLowerCase().trim();
+            return l.length > suf.length + 1 && l.endsWith(suf);
+        }).length;
+        if (cnt >= 2 && ![...map.values()].some(f => f.value.toLowerCase() === suf)) {
+            map.set(`suffix::${suf}`, { type: 'suffix', value: suf, label: `عائلة -${suf}`, count: cnt });
+        }
+    });
+
+    if (cleanQ.length >= 2) {
+        const cnt = scoped.filter(w => w.en.toLowerCase().endsWith(cleanQ)).length;
+        if (cnt > 0 && ![...map.values()].some(f => f.value.toLowerCase() === cleanQ)) {
+            map.set(`suffix::${cleanQ}`, { type: 'suffix', value: cleanQ, label: `عائلة -${cleanQ}`, count: cnt });
+        }
+    }
+
+    let list = [...map.values()];
+    if (cleanQ) list = list.filter(f => f.label.toLowerCase().includes(cleanQ));
+    return list.sort((a, b) => b.count - a.count);
+}
+
+function renderFamilyDropdown(query = '') {
+    const listEl = document.getElementById('dict-family-list');
+    const badge = document.getElementById('dict-family-total-badge');
+    const families = getAnalyzedFamilies(query);
+    if (!listEl) return;
+    badge.textContent = `${families.length} عائلة`;
+
+    if (families.length === 0) {
+        listEl.innerHTML = `<div class="p-3 text-center text-xs text-slate-400">لا توجد عائلة مطابقة لـ "${query}"</div>`;
+        return;
+    }
+
+    listEl.innerHTML = families.map(f => {
+        const isSelected = selectedFamilyFilter && selectedFamilyFilter.value === f.value && selectedFamilyFilter.type === f.type;
+        return `
+        <button type="button" onclick="selectWordFamily('${f.type}', '${f.value.replace(/'/g, "\\'")}', '${f.label.replace(/'/g, "\\'")}')"
+            class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition ${isSelected ? 'bg-emerald-600 text-white' : 'hover:bg-slate-800 text-slate-200'}">
+            <span class="flex items-center gap-2">
+                <span class="text-emerald-400">${isSelected ? '✓' : '🧬'}</span>
+                <span dir="ltr" class="font-en">${f.label}</span>
+            </span>
+            <span class="px-2 py-0.5 rounded-lg bg-slate-950/80 text-emerald-300 font-en text-[11px]">${f.count} كلمة</span>
+        </button>`;
+    }).join('');
+}
+
+function selectWordFamily(type, value, label) {
+    selectedFamilyFilter = { type, value, label };
+    const input = document.getElementById('dict-search');
+    input.value = label;
+    document.getElementById('dict-search-clear')?.classList.remove('hidden');
+    document.getElementById('dict-family-dropdown')?.classList.add('hidden');
+    dictCurrentPage = 1;
+    applyDictFilters();
+    showToast(`تم عرض ${label} (${dictFiltered.length} كلمة)`, 'success');
+}
+
+document.addEventListener('click', (e) => {
+    const wrap = document.getElementById('dict-search-wrapper');
+    const dd = document.getElementById('dict-family-dropdown');
+    if (wrap && dd && !wrap.contains(e.target)) dd.classList.add('hidden');
+});
+
+// Overriding applyDictFilters for dictionary
+applyDictFilters = function () {
+    const deckId = document.getElementById('dict-deck-select').value;
+    const status = document.getElementById('dict-status-select').value;
+    const q = document.getElementById('dict-search').value.trim().toLowerCase();
+
+    dictFiltered = allWords.filter(w => {
+        if (deckId !== 'ALL' && w.deckId !== deckId) return false;
+        if (status === 'mistakes' && !w.needsReview) return false;
+        else if (status !== 'all' && status !== 'mistakes' && w.status !== status) return false;
+
+        if (dictSearchMode === 'family') {
+            if (selectedFamilyFilter) {
+                if (selectedFamilyFilter.type === 'seed') {
+                    return (w.family || '').toLowerCase() === selectedFamilyFilter.value.toLowerCase();
+                } else {
+                    return w.en.toLowerCase().trim().endsWith(selectedFamilyFilter.value.toLowerCase());
+                }
+            } else if (q) {
+                const cleanQ = q.replace(/^-+/, '');
+                return w.en.toLowerCase().trim().endsWith(cleanQ) || (w.family || '').toLowerCase().includes(cleanQ);
+            }
+            return true;
+        } else {
+            if (q) return w.en.toLowerCase().includes(q) || (w.ar && w.ar.toLowerCase().includes(q));
+            return true;
+        }
+    });
+
+    renderDictPage();
+    if (dictSearchMode === 'family' && selectedFamilyFilter) {
+        document.getElementById('dict-summary-text').innerHTML =
+            `<span class="text-emerald-400 font-extrabold">${selectedFamilyFilter.label}</span> — المجموع: <span class="text-white font-en font-bold">${dictFiltered.length}</span> كلمة`;
+    }
+};
+
+// 2. الألعاب: تصفية ذكية (عائلات صوتية + تصنيفات PTE)
+function rebuildGameSubfilterDropdown() {
+    const deckId = document.getElementById('game-deck-select').value;
+    const deckWords = allWords.filter(w => w.deckId === deckId);
+    const selectEl = document.getElementById('game-subfilter-select');
+    const titleEl = document.getElementById('game-subfilter-title');
+    const iconEl = document.getElementById('game-subfilter-icon');
+    if (!selectEl) return;
+
+    const prevVal = selectedGameSubfilter;
+    const hasSeed = deckWords.some(w => w.family && w.family.trim() !== '');
+
+    let optionsHtml = `<option value="ALL">الكل — جميع كلمات القائمة (${deckWords.length} كلمة)</option>`;
+
+    if (hasSeed) {
+        if (iconEl) iconEl.textContent = '🧬';
+        if (titleEl) titleEl.textContent = 'اختر العائلة الصوتية للتدريب:';
+        const counts = new Map();
+        deckWords.forEach(w => { if (w.family) counts.set(w.family, (counts.get(w.family) || 0) + 1); });
+        counts.forEach((cnt, fam) => { optionsHtml += `<option value="family::${fam}">عائلة ${fam} (${cnt} كلمة)</option>`; });
+    } else {
+        if (iconEl) iconEl.textContent = '📚';
+        if (titleEl) titleEl.textContent = 'اختر التصنيف / المجال:';
+        const topicMap = new Map();
+        deckWords.forEach(w => {
+            const t = detectTopic(w);
+            if (!topicMap.has(t.id)) topicMap.set(t.id, { label: t.label, count: 0 });
+            topicMap.get(t.id).count++;
+        });
+
+        optionsHtml += `<optgroup label="📂 تصنيف الكلمات حسب المجال">`;
+        topicMap.forEach((info, tId) => { optionsHtml += `<option value="topic::${tId}">${info.label} (${info.count} كلمة)</option>`; });
+        optionsHtml += `</optgroup>`;
+
+        const sufList = ['tion', 'ed', 'ing', 'ly', 'able', 'ment', 'ity', 'ous', 'ive', 'al', 'ic'];
+        optionsHtml += `<optgroup label="🧬 عائلات النهايات (Spelling Families)">`;
+        sufList.forEach(suf => {
+            const cnt = deckWords.filter(w => w.en.toLowerCase().trim().endsWith(suf)).length;
+            if (cnt >= 2) optionsHtml += `<option value="suffix::${suf}">عائلة -${suf} (${cnt} كلمة)</option>`;
+        });
+        optionsHtml += `</optgroup>`;
+    }
+
+    selectEl.innerHTML = optionsHtml;
+    selectEl.value = [...selectEl.options].some(o => o.value === prevVal) ? prevVal : 'ALL';
+}
+
+function onGameSubfilterChange() {
+    selectedGameSubfilter = document.getElementById('game-subfilter-select')?.value || 'ALL';
+    selectedStageNum = 1;
+    renderStagesHub();
+}
+
+getGameDeckWords = function () {
+    const deckId = document.getElementById('game-deck-select').value;
+    const base = allWords.filter(w => w.deckId === deckId);
+    if (!selectedGameSubfilter || selectedGameSubfilter === 'ALL') return base;
+
+    if (selectedGameSubfilter.startsWith('family::')) {
+        return base.filter(w => w.family === selectedGameSubfilter.slice(8));
+    }
+    if (selectedGameSubfilter.startsWith('topic::')) {
+        return base.filter(w => detectTopic(w).id === selectedGameSubfilter.slice(7));
+    }
+    if (selectedGameSubfilter.startsWith('suffix::')) {
+        const suf = selectedGameSubfilter.slice(8).toLowerCase();
+        return base.filter(w => w.en.toLowerCase().trim().endsWith(suf));
+    }
+    return base;
+};
+
+getStageKey = function (deckId, stageSize) {
+    return `${deckId}__${selectedGameSubfilter}__${stageSize}`;
+};
+
+const _origOnGameConfigChange = onGameConfigChange;
+onGameConfigChange = function () {
+    selectedGameSubfilter = 'ALL';
+    rebuildGameSubfilterDropdown();
+    _origOnGameConfigChange();
+};
+
+const _origRenderStagesHub = renderStagesHub;
+renderStagesHub = function () {
+    const sel = document.getElementById('game-subfilter-select');
+    if (sel && sel.options.length <= 1) rebuildGameSubfilterDropdown();
+    _origRenderStagesHub();
+};   
             if (window.lucide) lucide.createIcons();
         });
     </script>
