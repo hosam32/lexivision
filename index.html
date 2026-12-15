@@ -3966,9 +3966,20 @@ Input words: ${JSON.stringify(list)}`;
             const deckId = document.getElementById('ai-batch-deck-select').value;
             const scoped = allWords.filter(w => w.deckId === deckId);
             const missing = scoped.filter(w => !w.ar || !w.ar.trim());
-            document.getElementById('ai-batch-info').innerHTML = `إجمالي القائمة: <strong class="text-white font-en">${scoped.length}</strong> — بحاجة للترجمة: <strong class="text-amber-300 font-en">${missing.length}</strong>`;
-        }
+   function filterAndStartQuiz() {
+    const selectedSuffix = document.getElementById('suffixFilter').value;
+    let filteredWords = allWords;
 
+    if (selectedSuffix !== 'all') {
+        filteredWords = allWords.filter(word =>
+            Word.toLowerCase().endsWith(selectedSuffix)
+        );
+    }
+
+    startExam(filteredWords);
+}        
+        document.getElementById('ai-batch-info').innerHTML = `إجمالي القائمة: <strong class="text-white font-en">${scoped.length}</strong> — بحاجة للترجمة: <strong class="text-amber-300 font-en">${missing.length}</strong>`;
+        }
         async function startDeckBatchAI(forceAll = false) {
             const deckId = document.getElementById('ai-batch-deck-select').value;
             const scoped = allWords.filter(w => w.deckId === deckId);
