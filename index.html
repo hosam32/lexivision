@@ -334,7 +334,7 @@
             </div>
 
             <!-- 4 Main Tabs -->
-            <nav class="grid grid-cols-5 sm:flex sm:items-center gap-1 sm:gap-2 pb-1" role="tablist">
+            <nav class="grid grid-cols-6 sm:flex sm:items-center gap-1 sm:gap-2 pb-1" role="tablist">
                 <button onclick="switchTab('dictionary')" id="nav-dictionary" class="nav-tab flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl text-[10px] sm:text-sm font-bold transition bg-indigo-600 text-white shadow-lg shadow-indigo-600/25">
                     <i data-lucide="book-open" class="w-4 h-4 shrink-0"></i>
                     <span class="truncate">القاموس</span>
@@ -352,6 +352,10 @@
                 <button onclick="switchTab('readaloud')" id="nav-readaloud" class="nav-tab relative flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl text-[10px] sm:text-sm font-bold transition bg-slate-900/70 text-slate-300 hover:bg-slate-800 border border-slate-800">
                     <i data-lucide="audio-lines" class="w-4 h-4 text-purple-400 shrink-0"></i>
                     <span class="truncate font-en">Read Aloud</span>
+                </button>
+                <button onclick="switchTab('pte')" id="nav-pte" class="nav-tab flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl text-[10px] sm:text-sm font-bold transition bg-slate-900/70 text-slate-300 hover:bg-slate-800 border border-slate-800">
+                    <i data-lucide="flask-conical" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+                    <span class="truncate font-en">PTE</span>
                 </button>
                 <button onclick="switchTab('import')" id="nav-import" class="nav-tab flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl text-[10px] sm:text-sm font-bold transition bg-slate-900/70 text-slate-300 hover:bg-slate-800 border border-slate-800">
                     <i data-lucide="upload-cloud" class="w-4 h-4 text-cyan-400 shrink-0"></i>
@@ -918,6 +922,62 @@
         <!-- ================================================================== -->
         <!-- TAB 4: IMPORT & MANAGE                                             -->
         <!-- ================================================================== -->
+        <!-- ================================================================== -->
+        <!-- PTE LAB: تصنيف الكلمات + خطة 30 يوم -->
+        <!-- ================================================================== -->
+        <section id="tab-pte" class="tab-panel hidden space-y-5">
+            <div class="bg-slate-900/80 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-xl space-y-4">
+                <div class="flex items-start gap-2.5">
+                    <div class="w-10 h-10 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0"><i data-lucide="flask-conical" class="w-5 h-5"></i></div>
+                    <div>
+                        <h2 class="text-base sm:text-lg font-extrabold text-white">معمل PTE: تصنيف الكلمات وخطة الحفظ</h2>
+                        <p class="text-[11px] sm:text-xs text-slate-400 leading-relaxed">كل كلمة بتتصنف بالمجال، وبمستوى المطلوب منها (نطق / معنى / إملاء)، وبالأهمية. التصنيف تقدير بالذكاء الاصطناعي مبني على نظام تقييم بيرسون المنشور (الإملاء بيتقيّم في Write from Dictation و Summarize Spoken Text و Essay، والنطق في Read Aloud و Repeat Sentence). مش قائمة رسمية من بيرسون، وتقدر تعدّل أي كلمة بإيدك.</p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                    <div class="sm:col-span-5">
+                        <label class="block text-[11px] font-bold text-slate-400 mb-1">القائمة</label>
+                        <select id="pte-deck" onchange="pteShown=60; pteLabRender()" class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-bold text-white outline-none"></select>
+                    </div>
+                    <div class="sm:col-span-7 flex flex-wrap gap-2">
+                        <button id="pte-classify-btn" onclick="pteClassify(false)" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition">🤖 صنّف الكلمات الجديدة (Gemini)</button>
+                        <button onclick="pteClassify(true)" class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition">إعادة تصنيف الكل</button>
+                        <button onclick="pteExport()" class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition">⬇️ تصدير JSON</button>
+                    </div>
+                </div>
+                <div id="pte-progress" class="hidden space-y-1">
+                    <div class="flex justify-between text-[11px] font-bold text-slate-300"><span id="pte-progress-text"></span><span class="text-slate-500">اضغط زر التصنيف تاني للإيقاف</span></div>
+                    <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden"><div id="pte-progress-bar" class="h-full bg-emerald-500 transition-all" style="width:0%"></div></div>
+                </div>
+                <div id="pte-stats" class="flex flex-wrap gap-2 text-[11px] font-bold"></div>
+            </div>
+
+            <div class="bg-slate-900/80 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-xl space-y-3">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <input id="pte-q" oninput="pteShown=60; pteLabRenderList()" placeholder="ابحث عن كلمة..." dir="ltr" class="col-span-2 sm:col-span-1 bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-white font-en outline-none">
+                    <select id="pte-f-domain" onchange="pteShown=60; pteLabRenderList()" class="bg-slate-950 border border-slate-700 rounded-xl px-2 py-2 text-xs font-bold text-white outline-none"></select>
+                    <select id="pte-f-skill" onchange="pteShown=60; pteLabRenderList()" class="bg-slate-950 border border-slate-700 rounded-xl px-2 py-2 text-xs font-bold text-white outline-none">
+                        <option value="">كل المستويات</option><option value="3">🗣️📖✍️ نطق + معنى + إملاء</option><option value="2">🗣️📖 نطق + معنى</option><option value="1">🗣️ نطق فقط</option><option value="0">غير مصنّف</option>
+                    </select>
+                    <select id="pte-f-tier" onchange="pteShown=60; pteLabRenderList()" class="bg-slate-950 border border-slate-700 rounded-xl px-2 py-2 text-xs font-bold text-white outline-none">
+                        <option value="">كل الأهميات</option><option value="A">A — لازم</option><option value="B">B — مهم</option><option value="C">C — أقل أولوية</option>
+                    </select>
+                </div>
+                <div id="pte-list" class="space-y-1.5"></div>
+                <div class="text-center"><button id="pte-more" onclick="pteShown+=60; pteLabRenderList()" class="hidden px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition">عرض المزيد</button></div>
+            </div>
+
+            <div class="bg-slate-900/80 border border-emerald-500/30 rounded-3xl p-4 sm:p-5 shadow-xl space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-sm font-extrabold text-white">📅 خطة الحفظ (30 يوم)</h3>
+                    <button onclick="pteBuildPlan()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold transition">ابنِ / أعد بناء الخطة</button>
+                </div>
+                <p class="text-[11px] text-slate-400">الكلمات الأهم (A) الأول، وكل يوم بيجمع كلمات متقاربة في المجال والعائلة. الخطة بتتبني من الكلمات المصنّفة فقط.</p>
+                <div id="pte-plan-grid" class="grid grid-cols-5 sm:grid-cols-10 gap-1.5"></div>
+                <div id="pte-plan-day" class="space-y-2"></div>
+            </div>
+        </section>
+
         <section id="tab-import" class="tab-panel hidden space-y-6">
             <div class="bg-slate-900/85 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -6892,6 +6952,242 @@ const _fxOrigStartSelectedStageGame = startSelectedStageGame;
 startSelectedStageGame = function (stageOverride) {
     if (selectedGameMode === 'exam') return startFamilyExam();
     return _fxOrigStartSelectedStageGame(stageOverride);
+};
+
+</script>
+<script>
+/* ============================================================================
+   LexiVision — معمل PTE: تصنيف الكلمات + خطة 30 يوم
+   ============================================================================ */
+const PTE_META_KEY = 'lexi_pte_meta_v1';
+const PTE_PLAN_KEY = 'lexi_pte_plan_v1';
+const PTE_DOMAINS = [
+    { id: 'medical', l: '🩺 الطب والصحة' }, { id: 'psych', l: '🧠 علم النفس والسلوك' }, { id: 'academic', l: '🎓 التعليم والأكاديميا' },
+    { id: 'agri_env', l: '🌱 الزراعة والبيئة' }, { id: 'industry', l: '🏭 الصناعة والهندسة' }, { id: 'research', l: '🔬 البحث العلمي' },
+    { id: 'space_phys', l: '🚀 الفضاء والفيزياء' }, { id: 'econ', l: '💼 الاقتصاد والأعمال' }, { id: 'society_law', l: '🏛️ المجتمع والقانون' },
+    { id: 'tech', l: '💻 التكنولوجيا' }, { id: 'arts', l: '🎨 الفنون والإنسانيات' }, { id: 'general', l: '📘 أكاديمي عام' }
+];
+const PTE_SKILLS = { 3: { s: '🗣️📖✍️', l: 'نطق + معنى + إملاء', c: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' }, 2: { s: '🗣️📖', l: 'نطق + معنى', c: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30' }, 1: { s: '🗣️', l: 'نطق فقط', c: 'bg-purple-500/15 text-purple-300 border-purple-500/30' } };
+const PTE_TIER_C = { A: 'bg-rose-500/20 text-rose-300 border-rose-500/40', B: 'bg-amber-500/15 text-amber-300 border-amber-500/30', C: 'bg-slate-700/50 text-slate-300 border-slate-600' };
+
+function pteLoad(key, fallback) { try { const v = JSON.parse(localStorage.getItem(key)); return v && typeof v === 'object' ? v : fallback; } catch (e) { return fallback; } }
+function pteSave() { try { localStorage.setItem(PTE_META_KEY, JSON.stringify(pteMeta)); } catch (e) { showToast('تعذر حفظ التصنيف (مساحة التخزين ممتلئة)', 'error'); } }
+function ptePlanSave() { try { localStorage.setItem(PTE_PLAN_KEY, JSON.stringify(ptePlan)); } catch (e) { /* ignore */ } }
+let pteMeta = pteLoad(PTE_META_KEY, {});
+let ptePlan = pteLoad(PTE_PLAN_KEY, null);
+let pteShown = 60, pteBusy = false, pteCancel = false, pteDay = null;
+
+function pteEsc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+function pteKey(w) { return String(w.en || w).toLowerCase().trim(); }
+function pteDomainLabel(id) { const d = PTE_DOMAINS.find(x => x.id === id); return d ? d.l : '📘 أكاديمي عام'; }
+
+function pteDeckWords() {
+    const sel = document.getElementById('pte-deck');
+    const id = sel ? sel.value : null;
+    const seen = new Set();
+    return allWords.filter(w => w.deckId === id && w.en && w.en.trim()).filter(w => { const k = pteKey(w); if (seen.has(k)) return false; seen.add(k); return true; });
+}
+
+/* ---------- Gemini classification ---------- */
+async function pteCallGemini(list) {
+    const apiKey = getGeminiApiKey();
+    const ids = PTE_DOMAINS.map(d => d.id);
+    const prompt = `You are an expert PTE Academic vocabulary coach. Classify EACH word/term below for a learner preparing for PTE Academic.
+Base the "skill" level on how Pearson scores PTE tasks: spelling is scored in Write from Dictation, Summarize Spoken Text and Essay; pronunciation is scored in Read Aloud and Repeat Sentence; meaning matters for Reading and Listening comprehension.
+For each word return:
+- "domain": one of ${JSON.stringify(ids)} (the field where the word is most typical; use "general" for cross-domain academic words).
+- "skill": 3 = learner must know pronunciation + meaning + SPELLING (common academic words likely to be used in writing or dictated, or easy to misspell); 2 = pronunciation + meaning (needed to understand and read aloud, but unlikely to be written); 1 = pronunciation only (long, technical or rare words that mostly appear in Read Aloud passages).
+- "tier": "A" = high-frequency academic word very worth mastering, "B" = useful, "C" = niche or technical, low priority.
+- "root": the lowercase base word / word-family root (e.g. "sustain" for sustainable).
+This is an estimate, be consistent and decisive.
+Return ONLY a JSON array of objects with keys: "word","domain","skill","tier","root".
+Input words: ${JSON.stringify(list)}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+    try {
+        const res = await fetchWithTimeout(url, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.1, responseMimeType: 'application/json' } })
+        }, 45000);
+        if (!res.ok) return null;
+        const data = await res.json();
+        let raw = (data && data.candidates && data.candidates[0] && data.candidates[0].content.parts[0].text) || '';
+        raw = raw.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+        const arr = JSON.parse(raw);
+        if (!Array.isArray(arr)) return null;
+        const out = {};
+        arr.forEach(it => {
+            if (!it || !it.word) return;
+            const k = String(it.word).toLowerCase().trim();
+            const skill = Math.min(3, Math.max(1, parseInt(it.skill, 10) || 2));
+            const tier = ['A', 'B', 'C'].includes(String(it.tier).toUpperCase()) ? String(it.tier).toUpperCase() : 'B';
+            out[k] = { d: ids.includes(it.domain) ? it.domain : 'general', s: skill, t: tier, r: String(it.root || k).toLowerCase().trim() };
+        });
+        return out;
+    } catch (e) { return null; }
+}
+
+async function pteClassify(all) {
+    const btn = document.getElementById('pte-classify-btn');
+    if (pteBusy) { pteCancel = true; return; }
+    if (!getGeminiApiKey()) { showToast('أضف مفتاح Gemini في الإعدادات الأول', 'error'); return; }
+    const words = pteDeckWords();
+    const todo = words.filter(w => all || !pteMeta[pteKey(w)]);
+    if (!todo.length) { showToast('كل كلمات القائمة متصنّفة بالفعل ✅', 'info'); return; }
+
+    pteBusy = true; pteCancel = false;
+    btn.textContent = '⏹️ إيقاف التصنيف';
+    const prog = document.getElementById('pte-progress');
+    prog.classList.remove('hidden');
+    const BATCH = 30;
+    let done = 0, failed = 0;
+    for (let i = 0; i < todo.length; i += BATCH) {
+        if (pteCancel) break;
+        const chunk = todo.slice(i, i + BATCH);
+        let res = await pteCallGemini(chunk.map(w => w.en));
+        if (!res && !pteCancel) res = await pteCallGemini(chunk.map(w => w.en));
+        if (res) { Object.assign(pteMeta, res); pteSave(); } else { failed += chunk.length; }
+        done += chunk.length;
+        document.getElementById('pte-progress-text').textContent = `تم ${Math.min(done, todo.length)} من ${todo.length}${failed ? ` • فشل ${failed}` : ''}`;
+        document.getElementById('pte-progress-bar').style.width = `${Math.round(Math.min(done, todo.length) / todo.length * 100)}%`;
+        pteLabRender();
+    }
+    pteBusy = false;
+    btn.textContent = '🤖 صنّف الكلمات الجديدة (Gemini)';
+    prog.classList.add('hidden');
+    showToast(failed ? `اكتمل التصنيف، وفشلت ${failed} كلمة — أعد الضغط لتكملتها` : (pteCancel ? 'تم إيقاف التصنيف' : 'تم تصنيف كل الكلمات ✅'), failed ? 'error' : 'success');
+    pteCancel = false;
+}
+
+/* ---------- Render ---------- */
+function pteLabRender() {
+    const sel = document.getElementById('pte-deck');
+    if (!sel) return;
+    const prev = sel.value;
+    const counts = new Map();
+    allWords.forEach(w => counts.set(w.deckId, (counts.get(w.deckId) || 0) + 1));
+    sel.innerHTML = allDecks.map(d => `<option value="${pteEsc(d.id)}">${pteEsc(d.name)} (${counts.get(d.id) || 0})</option>`).join('');
+    if (prev && allDecks.some(d => d.id === prev)) sel.value = prev;
+    else if (allDecks.length) sel.value = allDecks.slice().sort((a, b) => (counts.get(b.id) || 0) - (counts.get(a.id) || 0))[0].id;
+
+    const dsel = document.getElementById('pte-f-domain');
+    if (dsel && !dsel.options.length) dsel.innerHTML = '<option value="">كل المجالات</option>' + PTE_DOMAINS.map(d => `<option value="${d.id}">${d.l}</option>`).join('');
+
+    const words = pteDeckWords();
+    const metas = words.map(w => pteMeta[pteKey(w)]).filter(Boolean);
+    const c = (f, v) => metas.filter(m => m[f] === v).length;
+    document.getElementById('pte-stats').innerHTML = `
+        <span class="px-3 py-1 rounded-xl bg-slate-950 border border-slate-700 text-slate-200">مصنّف ${metas.length} / ${words.length}</span>
+        <span class="px-3 py-1 rounded-xl border ${PTE_TIER_C.A}">A: ${c('t', 'A')}</span>
+        <span class="px-3 py-1 rounded-xl border ${PTE_TIER_C.B}">B: ${c('t', 'B')}</span>
+        <span class="px-3 py-1 rounded-xl border ${PTE_TIER_C.C}">C: ${c('t', 'C')}</span>
+        <span class="px-3 py-1 rounded-xl border ${PTE_SKILLS[3].c}">${PTE_SKILLS[3].s} ${c('s', 3)}</span>
+        <span class="px-3 py-1 rounded-xl border ${PTE_SKILLS[2].c}">${PTE_SKILLS[2].s} ${c('s', 2)}</span>
+        <span class="px-3 py-1 rounded-xl border ${PTE_SKILLS[1].c}">${PTE_SKILLS[1].s} ${c('s', 1)}</span>`;
+    pteLabRenderList();
+    pteRenderPlan();
+}
+
+function pteLabRenderList() {
+    const box = document.getElementById('pte-list');
+    if (!box) return;
+    const q = (document.getElementById('pte-q').value || '').toLowerCase().trim();
+    const fd = document.getElementById('pte-f-domain').value;
+    const fs = document.getElementById('pte-f-skill').value;
+    const ft = document.getElementById('pte-f-tier').value;
+    const rank = { A: 0, B: 1, C: 2 };
+    let rows = pteDeckWords().map(w => ({ w, m: pteMeta[pteKey(w)] }));
+    rows = rows.filter(({ w, m }) => (!q || w.en.toLowerCase().includes(q) || (w.ar || '').includes(q))
+        && (!fd || (m && m.d === fd)) && (!ft || (m && m.t === ft))
+        && (fs === '' || (fs === '0' ? !m : (m && String(m.s) === fs))));
+    rows.sort((a, b) => (a.m ? rank[a.m.t] : 3) - (b.m ? rank[b.m.t] : 3) || (a.m ? a.m.d : '').localeCompare(b.m ? b.m.d : '') || a.w.en.localeCompare(b.w.en));
+    const total = rows.length;
+    box.innerHTML = rows.slice(0, pteShown).map(({ w, m }) => {
+        const k = pteEsc(pteKey(w));
+        const badges = m ? `
+            <button data-act="skill" data-k="${k}" class="px-2 py-0.5 rounded-lg border text-[11px] font-bold ${PTE_SKILLS[m.s].c}" title="${PTE_SKILLS[m.s].l} (اضغط للتغيير)">${PTE_SKILLS[m.s].s}</button>
+            <button data-act="tier" data-k="${k}" class="px-2 py-0.5 rounded-lg border text-[11px] font-black font-en ${PTE_TIER_C[m.t]}" title="اضغط للتغيير">${m.t}</button>
+            <select data-act="domain" data-k="${k}" class="bg-slate-950 border border-slate-700 rounded-lg text-[10px] text-slate-300 px-1 py-0.5 outline-none max-w-[120px]">${PTE_DOMAINS.map(d => `<option value="${d.id}" ${d.id === m.d ? 'selected' : ''}>${d.l}</option>`).join('')}</select>
+            <span class="text-[10px] text-slate-500 font-en">root: ${pteEsc(m.r)}</span>` : '<span class="text-[11px] text-slate-500">غير مصنّف</span>';
+        return `<div class="flex flex-wrap items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800">
+            <button data-act="speak" data-k="${k}" class="text-sm">🔊</button>
+            <div class="min-w-[110px]"><div dir="ltr" class="font-en font-extrabold text-white text-sm text-right">${pteEsc(w.en)}</div><div class="text-[11px] text-slate-400">${pteEsc(w.ar || '')}</div></div>
+            <div class="flex flex-wrap items-center gap-1.5 mr-auto">${badges}</div></div>`;
+    }).join('') || '<div class="text-xs text-slate-400 text-center py-4">لا توجد كلمات مطابقة.</div>';
+    const more = document.getElementById('pte-more');
+    if (more) { more.classList.toggle('hidden', total <= pteShown); more.textContent = `عرض المزيد (${total - pteShown} متبقي)`; }
+}
+
+(function pteBind() {
+    const box = document.getElementById('pte-list');
+    if (!box) return;
+    box.addEventListener('click', e => {
+        const b = e.target.closest('[data-act]');
+        if (!b || b.tagName === 'SELECT') return;
+        const k = b.dataset.k, m = pteMeta[k];
+        if (b.dataset.act === 'speak') { speakEnglish(k, 1.0); return; }
+        if (!m) return;
+        if (b.dataset.act === 'skill') m.s = m.s === 3 ? 1 : m.s + 1;
+        if (b.dataset.act === 'tier') m.t = m.t === 'A' ? 'B' : m.t === 'B' ? 'C' : 'A';
+        pteSave(); pteLabRender();
+    });
+    box.addEventListener('change', e => {
+        const s = e.target.closest('select[data-act="domain"]');
+        if (s && pteMeta[s.dataset.k]) { pteMeta[s.dataset.k].d = s.value; pteSave(); pteLabRender(); }
+    });
+})();
+
+/* ---------- 30-day plan ---------- */
+function pteBuildPlan() {
+    const rank = { A: 0, B: 1, C: 2 };
+    const items = pteDeckWords().filter(w => pteMeta[pteKey(w)]).map(w => ({ w, m: pteMeta[pteKey(w)] }));
+    if (items.length < 30) { showToast('صنّف الكلمات الأول (محتاج 30 كلمة على الأقل)', 'error'); return; }
+    items.sort((a, b) => rank[a.m.t] - rank[b.m.t] || a.m.d.localeCompare(b.m.d) || a.m.r.localeCompare(b.m.r) || a.w.en.localeCompare(b.w.en));
+    const per = Math.ceil(items.length / 30);
+    const days = [];
+    for (let i = 0; i < 30; i++) days.push({ words: items.slice(i * per, (i + 1) * per).map(x => pteKey(x.w)), done: false });
+    ptePlan = { deckId: document.getElementById('pte-deck').value, built: Date.now(), days };
+    ptePlanSave(); pteDay = 0; pteRenderPlan();
+    showToast(`تم بناء خطة 30 يوم — حوالي ${per} كلمة في اليوم`, 'success');
+}
+
+function pteRenderPlan() {
+    const grid = document.getElementById('pte-plan-grid'), det = document.getElementById('pte-plan-day');
+    if (!grid) return;
+    if (!ptePlan || ptePlan.deckId !== document.getElementById('pte-deck').value) {
+        grid.innerHTML = ''; det.innerHTML = '<div class="text-xs text-slate-400">لسه ما اتبناش خطة لهذه القائمة.</div>'; return;
+    }
+    grid.innerHTML = ptePlan.days.map((d, i) => `<button onclick="pteDay=${i}; pteRenderPlan()" class="py-2 rounded-xl border text-xs font-black font-en transition ${pteDay === i ? 'bg-indigo-600 border-indigo-400 text-white' : d.done ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300' : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-indigo-500/60'}">${d.done ? '✓' : ''}${i + 1}</button>`).join('');
+    if (pteDay == null) { det.innerHTML = '<div class="text-xs text-slate-400">اختر يوم لعرض كلماته.</div>'; return; }
+    const day = ptePlan.days[pteDay];
+    det.innerHTML = `
+        <div class="flex items-center justify-between gap-2 pt-1">
+            <h4 class="text-sm font-extrabold text-white">اليوم ${pteDay + 1} <span class="text-[11px] text-slate-400 font-bold">(${day.words.length} كلمة)</span></h4>
+            <button onclick="ptePlan.days[pteDay].done=!ptePlan.days[pteDay].done; ptePlanSave(); pteRenderPlan()" class="px-3 py-1.5 rounded-xl text-xs font-bold ${day.done ? 'bg-slate-800 text-slate-300' : 'bg-emerald-600 text-white'}">${day.done ? 'إلغاء الإتمام' : '✓ أتممت اليوم'}</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${day.words.map(k => {
+            const w = allWords.find(x => x.deckId === ptePlan.deckId && pteKey(x) === k) || { en: k, ar: '' };
+            const m = pteMeta[k];
+            return `<div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800">
+                <button data-w="${pteEsc(k)}" onclick="speakEnglish(this.dataset.w,1)" class="text-sm">🔊</button>
+                <div class="min-w-0"><div dir="ltr" class="font-en font-extrabold text-white text-sm text-right">${pteEsc(w.en)}</div><div class="text-[11px] text-slate-400 truncate">${pteEsc(w.ar || '')}</div></div>
+                <div class="mr-auto flex items-center gap-1">${m ? `<span class="text-[11px]">${PTE_SKILLS[m.s].s}</span><span class="px-1.5 rounded-md border text-[10px] font-black font-en ${PTE_TIER_C[m.t]}">${m.t}</span>` : ''}</div></div>`;
+        }).join('')}</div>`;
+}
+
+function pteExport() {
+    const words = pteDeckWords();
+    const rows = words.map(w => ({ word: w.en, ar: w.ar || '', ...(pteMeta[pteKey(w)] ? { domain: pteMeta[pteKey(w)].d, skill: pteMeta[pteKey(w)].s, tier: pteMeta[pteKey(w)].t, root: pteMeta[pteKey(w)].r } : {}) }));
+    const blob = new Blob([JSON.stringify(rows, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'pte-classification.json';
+    document.body.appendChild(a); a.click(); a.remove();
+}
+
+/* ---------- Hook into tab switching ---------- */
+const _pteOrigSwitchTab = switchTab;
+switchTab = function (tabName) {
+    _pteOrigSwitchTab(tabName);
+    if (tabName === 'pte') pteLabRender();
 };
 
 </script>
