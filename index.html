@@ -7191,5 +7191,525 @@ switchTab = function (tabName) {
 };
 
 </script>
+<script>
+/* ============================================================================
+   LexiVision — فلتر PTE موحّد + تسميع/شادوينج + مساعد الذكاء الاصطناعي
+   ============================================================================ */
+const PS_FILTER_KEY = 'lexi_pte_filter_v1';
+const PS_KW = {
+    space_phys: { en: ['solar', 'sun', 'planet', 'orbit', 'galax', 'star', 'space', 'satellite', 'astronom', 'cosmic', 'magnet', 'radiation', 'telescope', 'moon', 'gravit', 'particle', 'quantum', 'physic', 'atmospher', 'comet', 'meteor', 'sunspot'], ar: ['فضاء', 'شمس', 'كوكب', 'مدار', 'نجم', 'مجرة', 'قمر', 'مغناطيس', 'جاذبية', 'إشعاع', 'فيزياء', 'جسيم', 'جوي', 'بقعة شمسية'] },
+    medical: { en: ['health', 'medic', 'disease', 'symptom', 'cardio', 'clinic', 'patient', 'therap', 'drug', 'hospital', 'diabet', 'cancer', 'diagnos', 'vaccine', 'nutrition', 'diet', 'mortality', 'infect', 'doctor', 'surgery', 'adverse'], ar: ['أعراض', 'مرض', 'طب', 'صحي', 'علاج', 'مستشفى', 'قلب', 'دواء', 'وفيات', 'عدوى', 'جراح'] },
+    psych: { en: ['psych', 'behavio', 'anxiety', 'cognit', 'emotion', 'stress', 'adolescen', 'impuls', 'mental', 'mind', 'disorder', 'withdrawal', 'internaliz', 'externaliz', 'personality'], ar: ['نفس', 'سلوك', 'قلق', 'مراهق', 'عاطف', 'اضطراب', 'اندفاع', 'مندفع', 'كبت'] },
+    agri_env: { en: ['agricult', 'crop', 'farm', 'soil', 'climate', 'environment', 'ecosystem', 'species', 'forest', 'ocean', 'pollut', 'renewable', 'sustainab', 'wildlife', 'harvest', 'irrigat', 'biodivers'], ar: ['زراع', 'محصول', 'تربة', 'بيئ', 'مناخ', 'غاب', 'تلوث', 'مستدام', 'ري'] },
+    industry: { en: ['engineer', 'construction', 'machine', 'manufactur', 'industr', 'material', 'chemical', 'molecul', 'battery', 'electric', 'robot', 'factory', 'metal', 'polymer', 'adhesive', 'membrane', 'hard hat'], ar: ['هندس', 'صناع', 'مصنع', 'مواد', 'كيميا', 'جزيئ', 'بطارية', 'إنشاء', 'خوذة'] },
+    research: { en: ['research', 'study', 'data', 'analysis', 'hypothes', 'experiment', 'evidence', 'survey', 'method', 'peer', 'correlation', 'statistic', 'finding', 'theory', 'trial', 'rigorous', 'abstract', 'insight'], ar: ['بحث', 'دراسة', 'تحليل', 'فرضية', 'تجربة', 'إحصاء', 'نتيجة', 'رؤى', 'ملخص'] },
+    tech: { en: ['software', 'internet', 'digital', 'computer', 'algorithm', 'network', 'online', 'device', 'artificial', 'database', 'technolog', 'web', 'automatic', 'activation', 'portal', 'sensor'], ar: ['برمج', 'إنترنت', 'رقمي', 'حاسوب', 'تقنية', 'شبكة', 'تلقائي', 'تفعيل', 'مستشعر'] },
+    econ: { en: ['econom', 'market', 'business', 'financ', 'trade', 'invest', 'profit', 'employ', 'income', 'budget', 'tax', 'consumer', 'company', 'overtime', 'salary', 'fund'], ar: ['اقتصاد', 'سوق', 'أعمال', 'مال', 'تجارة', 'ربح', 'موظف', 'ضريبة', 'تمويل', 'أجر'] },
+    society_law: { en: ['law', 'legal', 'govern', 'policy', 'societ', 'citizen', 'rights', 'politic', 'cultur', 'communit', 'treaty', 'court', 'crime', 'regulation', 'agenda'], ar: ['قانون', 'حكوم', 'سياس', 'مجتمع', 'حقوق', 'ثقاف', 'معاهدة', 'جدول أعمال'] },
+    arts: { en: ['art', 'paint', 'music', 'literat', 'history', 'philosoph', 'theatre', 'theater', 'gallery', 'poem', 'novel', 'architect', 'design', 'expressionis', 'humanities', 'restaurant'], ar: ['فن', 'لوحة', 'موسيق', 'أدب', 'تاريخ', 'فلسف', 'مسرح', 'إنساني', 'مطعم'] },
+    academic: { en: ['universit', 'student', 'campus', 'semester', 'course', 'lecture', 'academic', 'degree', 'tutor', 'assignment', 'exam', 'library', 'faculty', 'enrol', 'quarter', 'session', 'coursework', 'dictionar', 'institution'], ar: ['جامع', 'طالب', 'فصل دراسي', 'محاضر', 'أكاديم', 'مقرر', 'واجب', 'قواميس', 'مؤسسة'] }
+};
+const PS_RX = {};
+Object.keys(PS_KW).forEach(d => { PS_RX[d] = new RegExp('(?:' + PS_KW[d].en.map(k => k.length <= 4 ? '\\b' + k + '\\b' : '\\b' + k).join('|') + ')', 'g'); });
+const PS_SUFFIXES = ['ations', 'ation', 'ings', 'ing', 'ness', 'ments', 'ment', 'ities', 'ity', 'ally', 'ly', 'ed', 'es', 's'];
+const psCache = {};
+let psFilter = (() => { const f = pteLoad(PS_FILTER_KEY, {}); return { d: f.d || '', s: String(f.s || ''), t: f.t || '', e: f.e || '' }; })();
+let psBusy = false;
+
+/* تقدير تلقائي بالكلمات المفتاحية (يشتغل فوراً بدون AI) */
+function psAuto(w) {
+    const en = w.en.toLowerCase(), ar = w.ar || '', ex = (w.exEn || '').toLowerCase();
+    let best = 'general', bs = 0;
+    Object.keys(PS_KW).forEach(d => {
+        let sc = (en.match(PS_RX[d]) || []).length * 3 + (ex.match(PS_RX[d]) || []).length;
+        PS_KW[d].ar.forEach(k => { if (ar.includes(k)) sc += 2; });
+        if (sc > bs) { bs = sc; best = d; }
+    });
+    const letters = en.replace(/[\s-]/g, '').length, multi = /\s/.test(en.trim());
+    const s = multi ? 2 : letters >= 12 ? 1 : letters >= 9 ? 2 : 3;
+    const maxTok = Math.max(...en.split(/[\s-]+/).map(x => x.length)); const t = maxTok >= 12 ? 'C' : (best === 'general' || best === 'academic' || best === 'research') ? 'A' : 'B';
+    let r = en.trim();
+    PS_SUFFIXES.some(suf => { if (suf === 's' && /(ss|is|us)$/.test(r)) return false; if (r.endsWith(suf) && r.length - suf.length >= 4) { r = r.slice(0, -suf.length); return true; } return false; });
+    return { d: best, s, t, r, src: 'auto' };
+}
+function psGet(w) { const k = pteKey(w); return pteMeta[k] || psCache[k] || (psCache[k] = psAuto(w)); }
+function psActive() { return !!(psFilter.d || psFilter.s || psFilter.t || psFilter.e); }
+function psMatch(w) {
+    if (!psActive()) return true;
+    const m = psGet(w);
+    if (psFilter.d && m.d !== psFilter.d) return false;
+    if (psFilter.s && String(m.s) !== psFilter.s) return false;
+    if (psFilter.t === 'AB') { if (m.t === 'C') return false; } else if (psFilter.t && m.t !== psFilter.t) return false;
+    if (psFilter.e) {
+        const e = psFilter.e.toLowerCase().replace(/^-+/, '').trim();
+        if (e && !(w.en.toLowerCase().trim().endsWith(e) || String(w.family || '').toLowerCase().replace(/^-+/, '') === e)) return false;
+    }
+    return true;
+}
+
+/* ---------- شريط الفلتر الموحّد ---------- */
+const PS_TAB_DECK = { dictionary: 'dict-deck-select', anki: 'anki-deck-select', games: 'game-deck-select' };
+function psScope() {
+    const sel = document.getElementById(PS_TAB_DECK[activeTab] || '');
+    const id = sel ? sel.value : 'ALL';
+    return id === 'ALL' || !id ? allWords : allWords.filter(w => w.deckId === id);
+}
+function psBarHTML() {
+    const opt = (v, l) => `<option value="${v}">${l}</option>`;
+    return `<div class="flex items-center justify-between gap-2 flex-wrap">
+        <span class="text-xs font-extrabold text-emerald-300">🧪 فلتر PTE الذكي (مجال • مستوى • أهمية • نهاية/عائلة)</span>
+        <span class="pte-count text-[11px] font-bold text-slate-400"></span></div>
+        <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
+            <select data-f="d" class="bg-slate-950 border border-slate-700 rounded-xl px-2 py-2 text-xs font-bold text-white outline-none">${opt('', 'كل المجالات')}${PTE_DOMAINS.map(d => opt(d.id, d.l)).join('')}</select>
+            <select data-f="s" class="bg-slate-950 border border-slate-700 rounded-xl px-2 py-2 text-xs font-bold text-white outline-none">${opt('', 'كل المستويات')}${opt('3', '🗣️📖✍️ نطق + معنى + إملاء')}${opt('2', '🗣️📖 نطق + معنى')}${opt('1', '🗣️ نطق فقط')}</select>
+            <select data-f="t" class="bg-slate-950 border border-slate-700 rounded-xl px-2 py-2 text-xs font-bold text-white outline-none">${opt('', 'كل الأهميات')}${opt('A', 'A — لازم فقط')}${opt('AB', 'A + B — المهم')}${opt('B', 'B فقط')}${opt('C', 'C — أقل أولوية')}</select>
+            <input data-f="e" dir="ltr" placeholder="نهاية: tion, ack, ed" class="bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-2.5 py-2 text-xs text-white font-en outline-none">
+            <button data-act="ai" class="px-2 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition">🤖 صنّف بـ Gemini</button>
+            <button data-act="reset" class="px-2 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition">مسح الفلتر</button>
+        </div>
+        <p class="text-[10px] text-slate-500">التصنيف الافتراضي تقدير تلقائي بالكلمات المفتاحية. زر Gemini بيصنّف بدقة أعلى (بيفهم الكلمة والمعنى) ويحفظ النتيجة.</p>`;
+}
+function psMountBars() {
+    ['dictionary', 'anki', 'games'].forEach(t => {
+        const sec = document.getElementById('tab-' + t);
+        if (!sec || sec.querySelector('.pte-fbar')) return;
+        const d = document.createElement('div');
+        d.className = 'pte-fbar bg-slate-900/80 border border-emerald-500/30 rounded-2xl p-3 space-y-2';
+        d.innerHTML = psBarHTML();
+        sec.insertBefore(d, sec.firstChild);
+    });
+    psRenderBars();
+}
+function psRenderBars(extra) {
+    const scope = psScope();
+    const n = psActive() ? scope.filter(psMatch).length : scope.length;
+    const ai = scope.filter(w => pteMeta[pteKey(w)]).length;
+    document.querySelectorAll('.pte-fbar').forEach(bar => {
+        bar.querySelectorAll('[data-f]').forEach(el => { if (el !== document.activeElement) el.value = psFilter[el.dataset.f] || ''; });
+        const c = bar.querySelector('.pte-count');
+        if (c) c.textContent = extra || `${psActive() ? n + ' مطابقة من ' : ''}${scope.length} كلمة • مصنّف بـ AI: ${ai}`;
+        bar.classList.toggle('border-emerald-500/70', psActive());
+    });
+}
+function psRefreshActive() {
+    try {
+        if (activeTab === 'dictionary') { dictCurrentPage = 1; applyDictFilters(); }
+        else if (activeTab === 'anki') initAnkiSession(false);
+        else if (activeTab === 'games') renderStagesHub();
+    } catch (e) { console.warn('psRefreshActive', e); }
+}
+function psApply() {
+    try { localStorage.setItem(PS_FILTER_KEY, JSON.stringify(psFilter)); } catch (e) { /* ignore */ }
+    psRenderBars(); psRefreshActive();
+}
+(function psBind() {
+    let timer = null;
+    document.addEventListener('change', e => {
+        const el = e.target, bar = el.closest && el.closest('.pte-fbar');
+        if (!bar || !el.dataset.f) return;
+        psFilter[el.dataset.f] = el.value.trim(); psApply();
+    });
+    document.addEventListener('input', e => {
+        const el = e.target, bar = el.closest && el.closest('.pte-fbar');
+        if (!bar || el.dataset.f !== 'e') return;
+        clearTimeout(timer); timer = setTimeout(() => { psFilter.e = el.value.trim(); psApply(); }, 350);
+    });
+    document.addEventListener('click', e => {
+        const b = e.target.closest && e.target.closest('.pte-fbar [data-act]');
+        if (!b) return;
+        if (b.dataset.act === 'reset') { psFilter = { d: '', s: '', t: '', e: '' }; psApply(); }
+        if (b.dataset.act === 'ai') psClassifyScope();
+    });
+})();
+
+async function psClassifyScope() {
+    if (psBusy) return;
+    if (!getGeminiApiKey()) { showToast('أضف مفتاح Gemini في الإعدادات الأول', 'error'); return; }
+    const seen = new Set();
+    const todo = psScope().filter(w => { const k = pteKey(w); if (pteMeta[k] || seen.has(k)) return false; seen.add(k); return true; });
+    if (!todo.length) { showToast('كل كلمات القائمة مصنّفة بـ Gemini بالفعل ✅', 'info'); return; }
+    psBusy = true;
+    let done = 0, failed = 0;
+    for (let i = 0; i < todo.length; i += 30) {
+        const chunk = todo.slice(i, i + 30);
+        let res = await pteCallGemini(chunk.map(w => w.en));
+        if (!res) res = await pteCallGemini(chunk.map(w => w.en));
+        if (res) { Object.assign(pteMeta, res); pteSave(); chunk.forEach(w => delete psCache[pteKey(w)]); } else failed += chunk.length;
+        done += chunk.length;
+        psRenderBars(`🤖 جاري التصنيف... ${Math.min(done, todo.length)} / ${todo.length}`);
+    }
+    psBusy = false;
+    showToast(failed ? `تم التصنيف وفشلت ${failed} كلمة — أعد المحاولة` : 'تم تصنيف الكلمات بـ Gemini ✅', failed ? 'error' : 'success');
+    psApply();
+}
+
+/* ---------- ربط الفلتر بالقاموس وأنكي والألعاب (يُثبَّت بعد تحميل الصفحة بالكامل) ---------- */
+function psEnsureHooks() {
+    if (!applyDictFilters.__ps) {
+        const o = applyDictFilters;
+        const f = function () { o.apply(this, arguments); if (psActive()) { dictFiltered = dictFiltered.filter(psMatch); renderDictPage(); } psRenderBars(); };
+        f.__ps = 1; applyDictFilters = f;
+    }
+    if (!getGameDeckWords.__ps) {
+        const o = getGameDeckWords;
+        const f = function () { return o.apply(this, arguments).filter(psMatch); };
+        f.__ps = 1; getGameDeckWords = f;
+    }
+    if (!initAnkiSession.__ps) {
+        const o = initAnkiSession;
+        const f = function (forceNew) {
+            if (!psActive()) { const r0 = o.call(this, forceNew); psRenderBars(); return r0; }
+            const full = allWords; allWords = full.filter(psMatch);
+            try { return o.call(this, forceNew); } finally { allWords = full; psRenderBars(); }
+        };
+        f.__ps = 1; initAnkiSession = f;
+    }
+}
+const _psOrigSwitchTab = switchTab;
+switchTab = function (tabName) { psEnsureHooks(); _psOrigSwitchTab(tabName); psRenderBars(); };
+window.addEventListener('load', () => setTimeout(() => { psEnsureHooks(); psRenderBars(); if (psActive()) psRefreshActive(); }, 1800));
+
+/* ============================================================================
+   وضع التسميع والشادوينج (بحسب مستوى الكلمة: نطق / نطق+معنى / نطق+معنى+إملاء)
+   ============================================================================ */
+let shS = null, shRec = null;
+const shEl = id => document.getElementById(id);
+const shRxEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function shHl(sentence, word, mask) {
+    const rx = new RegExp('\\b(' + shRxEsc(word.trim()) + '\\w*)', 'i');
+    if (!rx.test(sentence)) return pteEsc(sentence);
+    const parts = sentence.split(rx);
+    return parts.map((p, i) => i % 2 ? (mask ? '<span class="px-2 rounded bg-slate-700 text-slate-700 select-none">_____</span>' : `<span class="px-1 rounded bg-amber-400/25 text-amber-200 font-black">${pteEsc(p)}</span>`) : pteEsc(p)).join('');
+}
+function shSim(a, b) {
+    a = a.toLowerCase().replace(/[^a-z]/g, ''); b = b.toLowerCase().replace(/[^a-z]/g, '');
+    if (!a || !b) return 0;
+    const dp = Array.from({ length: a.length + 1 }, (_, i) => [i, ...new Array(b.length).fill(0)]);
+    for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return 1 - dp[a.length][b.length] / Math.max(a.length, b.length);
+}
+function shSpeechOK(target, alts, isSentence) {
+    const tok = s => s.toLowerCase().replace(/[^a-z' ]/g, ' ').split(/\s+/).filter(Boolean);
+    return alts.some(a => {
+        if (isSentence) { const t = tok(target), h = tok(a); return t.length && t.filter(x => h.includes(x)).length / t.length >= 0.7; }
+        return tok(a).includes(target.toLowerCase().trim()) || shSim(a, target) >= 0.8;
+    });
+}
+
+async function shEnsureSentence(w) {
+    if (w.exEn || !getGeminiApiKey()) return;
+    const prompt = `Write ONE natural, clear English example sentence (10-16 words, academic/PTE style) that uses the word or phrase "${w.en}" in the same form, and give its Arabic translation. Return ONLY JSON: {"exEn":"","exAr":""}`;
+    try {
+        const res = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${getGeminiApiKey()}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.4, responseMimeType: 'application/json' } })
+        }, 25000);
+        if (!res.ok) return;
+        const data = await res.json();
+        const j = JSON.parse((data.candidates[0].content.parts[0].text || '').replace(/```json|```/g, '').trim());
+        if (j.exEn) { w.exEn = String(j.exEn).trim(); w.exAr = String(j.exAr || '').trim(); try { await dbPut('words', w); } catch (e) { /* ignore */ } }
+    } catch (e) { /* no sentence */ }
+}
+
+function shImgHTML(w) {
+    if (w.imageUrl) return `<img src="${pteEsc(w.imageUrl)}" alt="${pteEsc(w.en)}" onerror="handleImgError(this,'${pteEsc(w.id)}')" class="w-40 h-40 sm:w-48 sm:h-48 rounded-2xl object-cover border border-slate-700 shadow-xl bg-slate-800">`;
+    return `<button type="button" onclick="shGenImg()" class="w-40 h-28 rounded-2xl border border-dashed border-slate-600 text-slate-400 text-xs font-bold hover:border-fuchsia-500/60 hover:text-fuchsia-300 transition">🖼️ ولّد صورة توضيحية</button>`;
+}
+function shGenImg() {
+    const w = shS.words[shS.wi];
+    enqueueWordImage(w.id, false, true);
+    const box = shEl('sh-img');
+    if (box) box.innerHTML = '<div class="w-40 h-28 rounded-2xl bg-slate-800 animate-pulse flex items-center justify-center text-xs text-slate-400">جاري توليد الصورة...</div>';
+    let tries = 0;
+    const t = setInterval(() => {
+        tries++;
+        const cur = shEl('sh-img');
+        if (!cur || !shS || shS.words[shS.wi] !== w) { clearInterval(t); return; }
+        if (w.imageUrl) { cur.innerHTML = shImgHTML(w); clearInterval(t); }
+        else if (tries > 40) { cur.innerHTML = shImgHTML(w); clearInterval(t); }
+    }, 1500);
+}
+
+function shRenderInfo() {
+    const el = shEl('sh-info');
+    if (!el) return;
+    const ws = getGameDeckWords();
+    const c = k => ws.filter(w => String(psGet(w).s) === k).length;
+    el.textContent = `${ws.length} كلمة مطابقة للفلتر والقائمة (🗣️📖✍️ ${c('3')} • 🗣️📖 ${c('2')} • 🗣️ ${c('1')})`;
+}
+
+async function startShadow(retryWords) {
+    let words = retryWords || getGameDeckWords().filter(psMatch);
+    if (!words.length) { showToast('لا توجد كلمات مطابقة للفلتر في هذه القائمة', 'error'); return; }
+    if (!retryWords) {
+        const rank = { A: 0, B: 1, C: 2 };
+        words = shEl('sh-order').value === 'imp' ? [...words].sort((a, b) => rank[psGet(a).t] - rank[psGet(b).t] || a.en.localeCompare(b.en)) : [...words].sort(() => Math.random() - 0.5);
+        const n = parseInt(shEl('sh-count').value, 10);
+        if (n > 0) words = words.slice(0, n);
+    }
+    shS = { words, wi: 0, si: 0, steps: [], res: [], sent: shEl('sh-sent').checked };
+    openGameStage('🎙️ تسميع وشادوينج', `${words.length} كلمة`);
+    shBegin();
+}
+async function shBegin() {
+    const s = shS;
+    if (s.wi >= s.words.length) { shFinish(); return; }
+    const w = s.words[s.wi], m = psGet(w);
+    shEl('active-game-body').innerHTML = '<div class="text-center text-sm text-slate-300 py-10">⏳ جاري تجهيز الكلمة والجملة...</div>';
+    await shEnsureSentence(w);
+    if (shS !== s) return;
+    const hasAr = w.ar && w.ar.trim();
+    s.steps = Number(m.s) === 3 ? ['ghost', 'blind', 'say', 'mean'] : Number(m.s) === 2 ? ['show', 'say', 'mean'] : ['show', 'say'];
+    if (!hasAr) s.steps = s.steps.filter(x => x !== 'mean');
+    s.si = 0; shRender();
+    if (!w.imageUrl) enqueueWordImage(w.id, false, true);
+    let tries = 0; const t = setInterval(() => { tries++; const box = shEl('sh-img'); if (!box || shS !== s || s.words[s.wi] !== w || tries > 30) { clearInterval(t); return; } if (w.imageUrl && !box.querySelector('img')) { box.innerHTML = shImgHTML(w); clearInterval(t); } }, 1500);
+}
+
+function shRender() {
+    const s = shS, w = s.words[s.wi], m = psGet(w), step = s.steps[s.si], total = s.words.length;
+    const dom = PTE_DOMAINS.find(d => d.id === m.d);
+    shEl('active-game-hud').innerHTML = `<span class="px-3 py-1 rounded-xl bg-indigo-500/15 text-indigo-300 font-en">${s.wi + 1}/${total}</span><span class="px-3 py-1 rounded-xl bg-fuchsia-500/15 text-fuchsia-300 text-xs">${s.si + 1}/${s.steps.length}</span>`;
+    const stepName = { ghost: '1) اكتبها فوق الشفاف', blind: '2) اكتبها من الذاكرة', say: '🎙️ شادوينج: قولها بالميكروفون', mean: '🧠 اختر المعنى', show: '👀 شوف الكلمة واسمعها' }[step];
+    const mask = step === 'blind';
+    const sentBlock = w.exEn ? `<div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3 space-y-1"><p dir="ltr" class="font-en text-sm sm:text-base text-indigo-100 leading-relaxed">${shHl(w.exEn, w.en, mask)}</p>${w.exAr ? `<p class="text-[11px] text-slate-400">${pteEsc(w.exAr)}</p>` : ''}</div>` : '<p class="text-[11px] text-slate-500">لا توجد جملة (فعّل مفتاح Gemini لتوليدها)</p>';
+    const top = `
+        <div class="flex items-center justify-center gap-2 flex-wrap text-[11px] font-bold">
+            <span class="px-2.5 py-1 rounded-lg border ${PTE_SKILLS[m.s].c}">${PTE_SKILLS[m.s].s} ${PTE_SKILLS[m.s].l}</span>
+            <span class="px-2 py-1 rounded-lg border font-en ${PTE_TIER_C[m.t]}">${m.t}</span>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300">${dom ? dom.l : ''}</span></div>
+        <div class="text-center text-xs font-extrabold text-fuchsia-300">${stepName}</div>
+        <div id="sh-img" class="flex justify-center">${shImgHTML(w)}</div>${sentBlock}`;
+    let body = '';
+    if (step === 'show') {
+        body = `<div class="text-center space-y-2"><div dir="ltr" class="font-en text-4xl font-black text-white">${pteEsc(w.en)}</div><div class="text-xl font-black text-emerald-400">${pteEsc(w.ar || '')}</div></div>
+            <div class="flex justify-center gap-2"><button onclick="shSpeakWord()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">🔊 اسمع</button><button onclick="speakEnglish(shS.words[shS.wi].en,0.6)" class="px-4 py-2 rounded-xl bg-slate-800 text-cyan-300 text-xs font-bold">🐢 بطيء</button></div>
+            <button onclick="shNext()" class="w-full px-5 py-3 rounded-2xl bg-fuchsia-600 hover:bg-fuchsia-500 text-white text-sm font-black">فهمت ➡️</button>`;
+    } else if (step === 'ghost') {
+        body = `<div class="text-center text-xl font-black text-emerald-400">${pteEsc(w.ar || '')}</div>
+            <div class="relative max-w-sm mx-auto" dir="ltr"><div class="absolute inset-0 flex items-center pointer-events-none select-none font-mono text-2xl font-black tracking-widest text-slate-500/80" style="padding-left:18px">${pteEsc(w.en)}</div>
+            <input id="sh-in" oninput="shGhostInput()" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" class="relative w-full bg-transparent border-2 border-slate-600 focus:border-fuchsia-500 rounded-2xl px-4 py-3 text-2xl font-mono font-black tracking-widest text-white outline-none"></div>
+            <div class="flex justify-center"><button onclick="shSpeakWord()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">🔊 اسمع</button></div>`;
+    } else if (step === 'blind') {
+        body = `<div class="text-center text-xl font-black text-emerald-400">${pteEsc(w.ar || '')}</div>
+            <form onsubmit="shBlindSubmit(event)" class="flex gap-2" dir="ltr"><input id="sh-in" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="اكتب الكلمة من الذاكرة..." class="flex-1 bg-slate-950 border-2 border-slate-700 focus:border-fuchsia-500 rounded-2xl px-4 py-3 text-lg font-bold text-white font-en text-center outline-none"><button class="px-5 py-3 rounded-2xl bg-emerald-600 text-white font-bold text-sm">تحقق</button></form>
+            <div class="flex justify-center gap-2"><button onclick="shSpeakWord()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">🔊 اسمع</button></div><div id="sh-fb" class="hidden rounded-2xl p-3 text-sm font-bold"></div><button id="sh-nextbtn" onclick="shNext(false)" class="hidden w-full px-5 py-3 rounded-2xl bg-indigo-600 text-white text-sm font-black">التالي ➡️</button>`;
+    } else if (step === 'say') {
+        body = `<div class="text-center space-y-1"><div dir="ltr" class="font-en text-3xl font-black text-white">${pteEsc(w.en)}</div><div class="text-sm font-bold text-emerald-400">${pteEsc(w.ar || '')}</div></div>
+            <div class="flex justify-center gap-2 flex-wrap"><button onclick="shSpeakWord()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">🔊 اسمع الكلمة</button>${w.exEn ? '<button onclick="speakEnglish(shS.words[shS.wi].exEn,0.9)" class="px-4 py-2 rounded-xl bg-slate-800 text-cyan-300 text-xs font-bold">🔊 اسمع الجملة</button>' : ''}</div>
+            <label class="flex items-center justify-center gap-2 text-[11px] text-slate-300"><input type="checkbox" id="sh-say-sent" ${s.sent && w.exEn ? 'checked' : ''} ${w.exEn ? '' : 'disabled'}> ردّد الجملة كلها (شادوينج كامل)</label>
+            <div class="flex justify-center"><button id="sh-mic" onclick="shMic()" class="w-20 h-20 rounded-full bg-rose-600 hover:bg-rose-500 text-3xl shadow-xl shadow-rose-600/30 transition">🎤</button></div>
+            <div id="sh-say-out" class="text-center text-xs text-slate-300 min-h-[2.5rem]">اضغط الميكروفون وقُل ${s.sent && w.exEn ? 'الجملة' : 'الكلمة'} بعد ما تسمعها.</div>
+            <div class="flex justify-center gap-2"><button onclick="shNext(true)" class="px-4 py-2 rounded-xl bg-emerald-600/80 text-white text-xs font-bold">✅ نطقتها صح</button><button onclick="shNext(false)" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">⏭️ تخطي / محتاج مراجعة</button></div>`;
+    } else if (step === 'mean') {
+        const pool = allWords.filter(x => x.ar && x.ar.trim() && x.ar !== w.ar && x.deckId === w.deckId);
+        const opts = [w.ar, ...pool.sort(() => Math.random() - 0.5).slice(0, 3).map(x => x.ar)].sort(() => Math.random() - 0.5);
+        body = `<div dir="ltr" class="text-center font-en text-3xl font-black text-white">${pteEsc(w.en)}</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${opts.map(o => `<button data-o="${pteEsc(o)}" onclick="shMean(this)" class="px-3 py-3 rounded-xl bg-slate-900 border border-slate-700 hover:border-fuchsia-500 text-sm font-bold text-white transition">${pteEsc(o)}</button>`).join('')}</div>
+            <button id="sh-nextbtn" onclick="shNext(false)" class="hidden w-full px-5 py-3 rounded-2xl bg-indigo-600 text-white text-sm font-black">التالي ➡️</button>`;
+    }
+    shEl('active-game-body').innerHTML = `<div class="max-w-lg mx-auto space-y-4">${top}${body}</div>`;
+    const i = shEl('sh-in'); if (i) setTimeout(() => i.focus(), 60);
+    setTimeout(() => { if (shS === s && s.steps[s.si] === step && step !== 'mean') shSpeakWord(); }, 200);
+}
+function shSpeakWord() { const w = shS.words[shS.wi]; speakEnglish(w.en, 1.0); }
+
+function shNext(ok) {
+    const s = shS; if (!s) return;
+    const step = s.steps[s.si], w = s.words[s.wi];
+    const r = s.res[s.wi] || (s.res[s.wi] = { w, r: {} });
+    if (ok !== undefined && step !== 'show') r.r[step] = ok;
+    if (ok === false && !r.flagged) { r.flagged = true; try { flagWordMistakeToAnki(w); } catch (e) { /* ignore */ } }
+    if (shRec) { try { shRec.stop(); } catch (e) { /* ignore */ } shRec = null; }
+    s.si++;
+    if (s.si >= s.steps.length) { s.wi++; s.si = 0; shBegin(); } else shRender();
+}
+function shGhostInput() {
+    const inp = shEl('sh-in'), t = shS.words[shS.wi].en.toLowerCase().trim(), v = inp.value.toLowerCase();
+    inp.classList.toggle('border-rose-500', !t.startsWith(v));
+    inp.classList.toggle('border-emerald-500', v === t);
+    if (v === t && !inp.readOnly) { inp.readOnly = true; SFX.correct(); setTimeout(() => shNext(true), 500); }
+}
+function shBlindSubmit(e) {
+    e.preventDefault();
+    const inp = shEl('sh-in'), w = shS.words[shS.wi], typed = inp.value.trim();
+    if (!typed || inp.readOnly) return;
+    inp.readOnly = true;
+    const ok = typed.toLowerCase().replace(/\s+/g, ' ') === w.en.toLowerCase().trim().replace(/\s+/g, ' ');
+    const fb = shEl('sh-fb'); fb.classList.remove('hidden');
+    if (ok) { SFX.correct(); fb.className = 'rounded-2xl p-3 text-sm font-bold bg-emerald-500/15 border border-emerald-500/30 text-emerald-300'; fb.textContent = '✓ إملاء صحيح!'; setTimeout(() => shNext(true), 800); }
+    else {
+        SFX.wrong(); const d = fxDiff(typed, w.en);
+        fb.className = 'rounded-2xl p-3 text-sm font-bold bg-rose-500/10 border border-rose-500/30 text-rose-200 space-y-1 text-center';
+        fb.innerHTML = `<div>كتبت:</div><div dir="ltr" class="font-en text-xl font-black tracking-widest">${d.typed}</div><div>الصحيح:</div><div dir="ltr" class="font-en text-xl font-black tracking-widest">${d.target}</div>`;
+        shEl('sh-nextbtn').classList.remove('hidden'); speakEnglish(w.en, 0.8);
+    }
+}
+function shMic() {
+    const s = shS, w = s.words[s.wi], out = shEl('sh-say-out'), btn = shEl('sh-mic');
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { out.textContent = 'المتصفح ده مش بيدعم التعرف الصوتي. استخدم Chrome أو Edge، أو قيّم نفسك بالأزرار.'; return; }
+    if (shRec) { try { shRec.stop(); } catch (e) { /* ignore */ } shRec = null; return; }
+    const sent = shEl('sh-say-sent') && shEl('sh-say-sent').checked && w.exEn;
+    const target = sent ? w.exEn : w.en;
+    const r = new SR(); shRec = r; r.lang = 'en-US'; r.interimResults = false; r.maxAlternatives = 5;
+    btn.textContent = '⏹️'; out.textContent = '🎧 بسمعك... قُل الآن';
+    r.onresult = ev => {
+        const alts = [...ev.results[0]].map(a => a.transcript);
+        const ok = shSpeechOK(target, alts, !!sent);
+        if (ok) { SFX.correct(); out.innerHTML = `<span class="text-emerald-400 font-bold">✓ نطق ممتاز!</span> <span dir="ltr" class="font-en text-slate-400">(${pteEsc(alts[0])})</span>`; setTimeout(() => { if (shS === s && s.steps[s.si] === 'say') shNext(true); }, 900); }
+        else { SFX.wrong(); out.innerHTML = `<span class="text-rose-300 font-bold">سمعتك بتقول:</span> <span dir="ltr" class="font-en">${pteEsc(alts[0])}</span><br><span class="text-slate-400">جرّب تاني بعد ما تسمعها بالبطيء 🐢</span>`; }
+    };
+    r.onerror = ev => { out.textContent = ev.error === 'not-allowed' ? 'اسمح للمتصفح باستخدام الميكروفون وجرّب تاني.' : ev.error === 'no-speech' ? 'مسمعتش صوت، جرّب تاني.' : 'حصل خطأ في التعرف الصوتي: ' + ev.error; };
+    r.onend = () => { shRec = null; const b = shEl('sh-mic'); if (b) b.textContent = '🎤'; };
+    try { r.start(); } catch (e) { shRec = null; btn.textContent = '🎤'; }
+}
+function shMean(btn) {
+    const w = shS.words[shS.wi];
+    document.querySelectorAll('[data-o]').forEach(b => { b.disabled = true; if (b.dataset.o === w.ar) b.className = 'px-3 py-3 rounded-xl bg-emerald-600/30 border border-emerald-500 text-sm font-bold text-white'; });
+    if (btn.dataset.o === w.ar) { SFX.correct(); setTimeout(() => shNext(true), 800); }
+    else { SFX.wrong(); btn.className = 'px-3 py-3 rounded-xl bg-rose-600/30 border border-rose-500 text-sm font-bold text-white'; shEl('sh-nextbtn').classList.remove('hidden'); }
+}
+function shFinish() {
+    const s = shS;
+    const rows = s.res.filter(Boolean);
+    let good = 0, bad = 0;
+    const names = { ghost: 'شفاف', blind: 'إملاء', say: 'نطق', mean: 'معنى' };
+    const list = rows.map(r => {
+        const parts = Object.entries(r.r).map(([k, v]) => { v ? good++ : bad++; return `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold ${v ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${v ? '✓' : '✗'} ${names[k]}</span>`; }).join(' ');
+        return `<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800"><div class="min-w-0"><div dir="ltr" class="font-en font-extrabold text-white text-sm text-right">${pteEsc(r.w.en)}</div><div class="text-[11px] text-slate-400 truncate">${pteEsc(r.w.ar || '')}</div></div><div class="flex flex-wrap gap-1 justify-end">${parts}</div></div>`;
+    }).join('');
+    const weak = rows.filter(r => Object.values(r.r).includes(false)).map(r => r.w);
+    const xp = 15 + good * 2; addXP(xp);
+    if (!weak.length) { SFX.levelUp(); launchConfetti(80); }
+    shEl('active-game-hud').innerHTML = '';
+    shEl('active-game-body').innerHTML = `<div class="max-w-xl mx-auto space-y-4 animate-pop"><div class="text-center space-y-1"><div class="text-4xl">🎙️</div><h3 class="text-2xl font-black text-white">خلّصت الجلسة!</h3><p class="text-sm text-slate-300">✓ ${good} صح • ✗ ${bad} غلط • <span class="text-amber-400 font-bold">+${xp} XP</span></p>${weak.length ? `<p class="text-[11px] text-rose-300 font-bold">${weak.length} كلمة اتحولت لمراجعة أنكي تلقائياً</p>` : ''}</div>
+        <div class="space-y-1.5 max-h-80 overflow-y-auto pr-1">${list}</div>
+        <div class="flex flex-col sm:flex-row gap-3 justify-center">${weak.length ? '<button onclick="startShadow(shWeak())" class="px-5 py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-black">🔁 أعد الكلمات الضعيفة</button>' : ''}<button onclick="exitActiveGame()" class="px-5 py-3 rounded-2xl bg-slate-950 border border-slate-700 text-slate-300 text-sm font-bold">📋 رجوع للألعاب</button></div></div>`;
+}
+function shWeak() { return shS.res.filter(r => r && Object.values(r.r).includes(false)).map(r => r.w); }
+
+/* ---------- تركيب كارت ولوحة الوضع في الألعاب ---------- */
+(function shMount() {
+    const ex = document.getElementById('mode-card-exam');
+    if (!ex || document.getElementById('mode-card-shadow')) return;
+    ex.className = ex.className.replace('col-span-2 lg:col-span-1', '').trim();
+    ex.parentElement.className = 'grid grid-cols-2 lg:grid-cols-3 gap-3';
+    ex.insertAdjacentHTML('afterend', `<button onclick="selectGameMode('shadow')" id="mode-card-shadow" class="game-mode-card text-right p-4 rounded-2xl border-2 transition-all bg-slate-900/80 border-slate-800 hover:border-fuchsia-500/50">
+        <div class="flex items-center justify-between mb-2"><div class="w-10 h-10 rounded-xl bg-fuchsia-500/20 text-fuchsia-400 flex items-center justify-center text-xl">🎙️</div><span class="text-[10px] font-extrabold font-en text-fuchsia-300 bg-fuchsia-500/15 px-2 py-0.5 rounded-md">SHADOW</span></div>
+        <div class="text-sm font-extrabold text-white">تسميع وشادوينج</div>
+        <p class="text-[11px] text-slate-400 mt-0.5">اكتب فوق الكلمة الشفافة، بعدين من الذاكرة، وبعدين قولها بالميكروفون، مع جملة وصورة</p></button>`);
+    const panel = document.createElement('div');
+    panel.id = 'sh-panel';
+    panel.className = 'hidden bg-slate-900/80 border border-fuchsia-500/40 rounded-3xl p-4 sm:p-5 shadow-xl space-y-4';
+    panel.innerHTML = `<div><h3 class="text-sm sm:text-base font-extrabold text-white">🎙️ تسميع وشادوينج بحسب مستوى الكلمة</h3>
+        <p class="text-[11px] sm:text-xs text-slate-400 leading-relaxed mt-1">الكلمات بتيجي من القائمة المختارة + الفلتر فوق (مجال/مستوى/أهمية/نهاية). كل كلمة بتتدرّب بمراحلها: <b>🗣️ نطق فقط</b> ← شوف واسمع وقُل. <b>🗣️📖 نطق + معنى</b> ← + اختيار المعنى. <b>🗣️📖✍️ كامل</b> ← + كتابة فوق الشفاف ثم من الذاكرة. والجملة بتظهر والكلمة مميّزة فيها مع صورة.</p></div>
+        <div id="sh-info" class="text-xs font-bold text-fuchsia-300"></div>
+        <div class="grid grid-cols-2 gap-3"><div><label class="block text-[11px] font-bold text-slate-400 mb-1">عدد الكلمات</label><select id="sh-count" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs font-bold text-white outline-none"><option value="10">10</option><option value="20">20</option><option value="30">30</option><option value="0">الكل</option></select></div>
+        <div><label class="block text-[11px] font-bold text-slate-400 mb-1">الترتيب</label><select id="sh-order" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs font-bold text-white outline-none"><option value="imp">الأهم أولاً (A ثم B ثم C)</option><option value="rnd">عشوائي</option></select></div></div>
+        <label class="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" id="sh-sent" checked> الشادوينج على الجملة كلها (مش الكلمة بس)</label>
+        <button onclick="startShadow()" class="w-full px-6 py-3.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-500 hover:to-indigo-500 text-white text-sm sm:text-base font-black shadow-xl shadow-fuchsia-600/25 transition active:scale-95">🎙️ ابدأ التسميع</button>`;
+    const fx = document.getElementById('fx-panel');
+    (fx || ex.parentElement.parentElement).insertAdjacentElement('afterend', panel);
+})();
+const _shOrigSelectGameMode = selectGameMode;
+selectGameMode = function (mode) {
+    _shOrigSelectGameMode(mode);
+    const sh = mode === 'shadow';
+    const card = document.getElementById('mode-card-shadow');
+    if (card) card.className = `game-mode-card text-right p-4 rounded-2xl border-2 transition-all ${sh ? 'bg-fuchsia-600/20 border-fuchsia-500 shadow-lg shadow-fuchsia-500/15' : 'bg-slate-900/80 border-slate-800 hover:border-fuchsia-500/50'}`;
+    const ex = document.getElementById('mode-card-exam'); if (ex) ex.className = ex.className.replace('col-span-2 lg:col-span-1', '').trim();
+    const panel = document.getElementById('sh-panel'); if (panel) panel.classList.toggle('hidden', !sh);
+    const hide = sh || mode === 'exam';
+    const sb = document.getElementById('start-stage-btn') ? document.getElementById('start-stage-btn').parentElement : null;
+    const gb = document.getElementById('stages-grid') ? document.getElementById('stages-grid').closest('.rounded-3xl') : null;
+    if (sb) sb.classList.toggle('hidden', hide);
+    if (gb) gb.classList.toggle('hidden', hide);
+    if (sh) shRenderInfo();
+};
+const _shOrigStart = startSelectedStageGame;
+startSelectedStageGame = function (o) { if (selectedGameMode === 'shadow') return startShadow(); return _shOrigStart(o); };
+const _shOrigCfg = onGameConfigChange;
+onGameConfigChange = function () { _shOrigCfg(); if (selectedGameMode === 'shadow') shRenderInfo(); psRenderBars(); };
+
+/* ============================================================================
+   مساعد الذكاء الاصطناعي (Gemini): مدرّس • تصحيح جمل • حيل حفظ • نصوص PTE
+   ============================================================================ */
+const AI_TOOLS = {
+    tutor: { l: '💬 مدرّس', ph: 'اسأل أي سؤال عن كلمة أو قاعدة أو PTE...', sys: 'You are a friendly, expert PTE Academic English tutor for an Egyptian Arabic speaker. Explain in simple Egyptian Arabic, keeping English words/examples in English. Be concise (under 150 words) and give 1-2 example sentences when useful.' },
+    fix: { l: '✍️ صحّح جملتي', ph: 'اكتب جملتك بالإنجليزي (ولو عايز، استخدم كلمة معينة)...', sys: 'You are a PTE Academic writing examiner. The user sends an English sentence. Reply in Egyptian Arabic with: 1) **الجملة المصحّحة** (English), 2) أهم الأخطاء وسببها بإيجاز، 3) تقييم من 5 للقواعد والمفردات، 4) صياغة بديلة أقوى. Keep it brief.' },
+    mnem: { l: '🧠 حيلة حفظ', ph: 'اكتب كلمة أو أكتر (مفصولة بفاصلة)، حد أقصى 5...', sys: 'For EACH English word the user gives, create a memorable memory trick for an Egyptian Arabic speaker: (a) ربط صوتي بكلمة أو موقف مصري مألوف يشبه نطق الكلمة، (b) صورة/قصة ذهنية قصيرة، (c) نصيحة إملاء إن كانت الكلمة صعبة. Write in Egyptian Arabic, max 60 words per word, put the English word in bold.' },
+    pte: { l: '📝 نصوص PTE', ph: 'اكتب كلمات (فاصلة بينها) أو اضغط "كلمات الفلتر"...', sys: 'You are a PTE Academic content writer. Using as many of the given words as naturally possible, write: 1) a Read Aloud passage (~55-65 words), 2) three Repeat Sentence items, 3) three Write From Dictation sentences (7-12 words each), 4) one short essay question that invites using the words. Use clear headings in English; add a one-line Arabic gloss of the key words at the end.' }
+};
+let aiTool = 'tutor', aiHist = [], aiBusy = false;
+function aiFmt(t) { return pteEsc(t).replace(/\*\*(.+?)\*\*/g, '<b class="text-white">$1</b>').replace(/\n/g, '<br>'); }
+(function aiMount() {
+    if (document.getElementById('ai-fab')) return;
+    const fab = document.createElement('button');
+    fab.id = 'ai-fab'; fab.title = 'مساعد الذكاء الاصطناعي';
+    fab.className = 'fixed bottom-4 left-4 z-40 w-14 h-14 rounded-full bg-gradient-to-br from-indigo-600 to-fuchsia-600 text-2xl shadow-2xl shadow-indigo-600/40 hover:scale-105 transition';
+    fab.textContent = '🤖'; fab.onclick = () => aiToggle();
+    document.body.appendChild(fab);
+    const p = document.createElement('div');
+    p.id = 'ai-panel';
+    p.className = 'hidden fixed bottom-20 left-4 z-50 w-[min(94vw,400px)] h-[min(75vh,560px)] flex flex-col bg-slate-950 border border-indigo-500/40 rounded-3xl shadow-2xl overflow-hidden';
+    p.innerHTML = `<div class="flex items-center justify-between px-4 py-2.5 bg-slate-900 border-b border-slate-800"><span class="text-sm font-extrabold text-white">🤖 مساعد Gemini</span><button onclick="aiToggle()" class="text-slate-400 hover:text-white text-lg">✕</button></div>
+        <div id="ai-tabs" class="flex gap-1 p-2 bg-slate-900/60 overflow-x-auto"></div>
+        <div id="ai-msgs" class="flex-1 overflow-y-auto p-3 space-y-2 text-xs"></div>
+        <div id="ai-extra" class="px-3 pb-1"></div>
+        <form id="ai-form" class="flex gap-2 p-2 border-t border-slate-800 bg-slate-900"><textarea id="ai-in" rows="2" class="flex-1 bg-slate-950 border border-slate-700 focus:border-indigo-500 rounded-xl px-3 py-2 text-xs text-white outline-none resize-none"></textarea><button class="px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">إرسال</button></form>`;
+    document.body.appendChild(p);
+    document.getElementById('ai-form').addEventListener('submit', e => { e.preventDefault(); aiSend(); });
+    document.getElementById('ai-in').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); aiSend(); } });
+    document.getElementById('ai-tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) aiSetTool(b.dataset.t); });
+    aiSetTool('tutor');
+})();
+function aiToggle() { document.getElementById('ai-panel').classList.toggle('hidden'); }
+function aiSetTool(t) {
+    aiTool = t; aiHist = [];
+    document.getElementById('ai-tabs').innerHTML = Object.entries(AI_TOOLS).map(([k, v]) => `<button data-t="${k}" class="shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-bold ${k === t ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-300'}">${v.l}</button>`).join('');
+    document.getElementById('ai-in').placeholder = AI_TOOLS[t].ph;
+    document.getElementById('ai-msgs').innerHTML = `<div class="text-slate-400 leading-relaxed">${t === 'tutor' ? 'اسألني عن أي كلمة أو قاعدة أو سؤال PTE.' : t === 'fix' ? 'اكتب جملة وهصححها وأقيّمها.' : t === 'mnem' ? 'اكتب الكلمات وهديك حيل حفظ بالمصري.' : 'هولّد لك نص Read Aloud وجمل Repeat Sentence و Dictation من كلماتك.'}</div>`;
+    document.getElementById('ai-extra').innerHTML = (t === 'pte' || t === 'mnem') ? '<button type="button" onclick="aiFillFilter()" class="px-3 py-1.5 rounded-lg bg-emerald-600/80 text-white text-[11px] font-bold">📥 كلمات الفلتر الحالي (حتى 12)</button>' : '';
+}
+function aiFillFilter() {
+    const rank = { A: 0, B: 1, C: 2 };
+    const ws = psScope().filter(psMatch).sort((a, b) => rank[psGet(a).t] - rank[psGet(b).t]).slice(0, aiTool === 'mnem' ? 5 : 12).map(w => w.en);
+    document.getElementById('ai-in').value = ws.join(', ');
+}
+async function aiSend() {
+    if (aiBusy) return;
+    const inp = document.getElementById('ai-in'), text = inp.value.trim();
+    if (!text) return;
+    if (!getGeminiApiKey()) { showToast('أضف مفتاح Gemini في الإعدادات الأول', 'error'); return; }
+    const box = document.getElementById('ai-msgs');
+    if (box.children.length === 1 && !box.children[0].dataset.m) box.innerHTML = '';
+    box.insertAdjacentHTML('beforeend', `<div data-m="u" class="mr-6 bg-indigo-600/25 border border-indigo-500/30 rounded-2xl rounded-tr-sm p-2.5 text-white whitespace-pre-wrap" dir="auto">${pteEsc(text)}</div>`);
+    inp.value = ''; aiBusy = true;
+    box.insertAdjacentHTML('beforeend', '<div id="ai-wait" class="ml-6 text-slate-400 animate-pulse">⏳ بفكر...</div>');
+    box.scrollTop = box.scrollHeight;
+    aiHist.push({ role: 'user', parts: [{ text }] });
+    try {
+        const res = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${getGeminiApiKey()}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ systemInstruction: { parts: [{ text: AI_TOOLS[aiTool].sys }] }, contents: aiTool === 'tutor' ? aiHist.slice(-10) : [aiHist[aiHist.length - 1]], generationConfig: { temperature: 0.5 } })
+        }, 60000);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const reply = (data.candidates && data.candidates[0].content.parts.map(p => p.text || '').join('')) || 'مفيش رد، جرّب تاني.';
+        aiHist.push({ role: 'model', parts: [{ text: reply }] });
+        document.getElementById('ai-wait').outerHTML = `<div data-m="a" class="ml-6 bg-slate-900 border border-slate-700 rounded-2xl rounded-tl-sm p-2.5 text-slate-100 leading-relaxed" dir="auto">${aiFmt(reply)}</div>`;
+    } catch (e) {
+        aiHist.pop();
+        document.getElementById('ai-wait').outerHTML = `<div class="ml-6 text-rose-300">تعذّر الاتصال بـ Gemini (${pteEsc(e.message)}). تأكد من المفتاح والحصة في Google AI Studio.</div>`;
+    }
+    aiBusy = false; box.scrollTop = box.scrollHeight;
+}
+
+/* ---------- تشغيل أولي ---------- */
+psMountBars();
+
+</script>
 </body>
 </html>
