@@ -9096,5 +9096,340 @@ window.addEventListener('DOMContentLoaded', () => {
     }, ms));
 });
 </script>
+    <!-- ========== بداية وحدة نظام الـ 60 كلمة - Lux Vision Pro ========== -->
+<section id="lux60-module" dir="rtl" style="max-width:1100px;margin:24px auto;padding:20px;background:#0f172a;border:1px solid #1e293b;border-radius:20px;color:#f8fafc;font-family:inherit;">
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;">
+    <div>
+      <h2 style="margin:0;font-size:20px;font-weight:800;color:#818cf8;">نظام الـ 60 كلمة — الاقتصاد والبيئة</h2>
+      <p style="margin:4px 0 0;font-size:13px;color:#94a3b8;">15 كلمة يومياً (6 معنى فقط • 5 كتابة ومعنى ونطق • 4 نطق فقط) مع مراجعة واختبار أسبوعي يوم الجمعة.</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button type="button" onclick="lux60SetTab('study')" id="lux60-tab-study" style="padding:8px 14px;border-radius:10px;border:none;background:#4f46e5;color:#fff;font-weight:700;cursor:pointer;">المذاكرة والأهداف</button>
+      <button type="button" onclick="lux60SetTab('quiz')" id="lux60-tab-quiz" style="padding:8px 14px;border-radius:10px;border:1px solid #334155;background:#1e293b;color:#cbd5e1;font-weight:700;cursor:pointer;">اختبار الممارسة</button>
+      <button type="button" onclick="lux60SetTab('errors')" id="lux60-tab-errors" style="padding:8px 14px;border-radius:10px;border:1px solid #334155;background:#1e293b;color:#fca5a5;font-weight:700;cursor:pointer;">الأخطاء (<span id="lux60-err-count">0</span>)</button>
+    </div>
+  </div>
+
+  <!-- أهداف الدراسة اليومية والأسبوعية -->
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:18px;">
+    <div style="background:#1e293b;border-radius:14px;padding:12px;">
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:#cbd5e1;margin-bottom:6px;">
+        <span>التقدم الكلي (60 كلمة)</span>
+        <strong id="lux60-total-label">0 / 60</strong>
+      </div>
+      <div style="height:8px;background:#0f172a;border-radius:99px;overflow:hidden;">
+        <div id="lux60-total-bar" style="height:100%;width:0%;background:#10b981;transition:width .3s;"></div>
+      </div>
+    </div>
+    <div style="background:#1e293b;border-radius:14px;padding:12px;">
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:#cbd5e1;margin-bottom:6px;">
+        <span>هدف اليوم (15 كلمة)</span>
+        <strong id="lux60-daily-label">0 / 15</strong>
+      </div>
+      <div style="height:8px;background:#0f172a;border-radius:99px;overflow:hidden;">
+        <div id="lux60-daily-bar" style="height:100%;width:0%;background:#6366f1;transition:width .3s;"></div>
+      </div>
+    </div>
+    <div style="background:#1e293b;border-radius:14px;padding:12px;display:flex;flex-direction:column;justify-content:center;">
+      <span style="font-size:12px;color:#94a3b8;">توزيع اليوم</span>
+      <span id="lux60-breakdown" style="font-size:12px;font-weight:700;color:#e2e8f0;margin-top:4px;">معنى: 0/6 • كتابة: 0/5 • نطق: 0/4</span>
+    </div>
+  </div>
+
+  <!-- تبويب المذاكرة -->
+  <div id="lux60-panel-study">
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+      <select id="lux60-day-filter" onchange="lux60RenderList()" style="padding:8px 12px;border-radius:10px;background:#1e293b;color:#f8fafc;border:1px solid #334155;">
+        <option value="all">كل الأيام (60 كلمة)</option>
+        <option value="1">اليوم 1 (1–15)</option>
+        <option value="2">اليوم 2 (16–30)</option>
+        <option value="3">اليوم 3 (31–45)</option>
+        <option value="4">اليوم 4 (46–60)</option>
+      </select>
+      <select id="lux60-mode-filter" onchange="lux60RenderList()" style="padding:8px 12px;border-radius:10px;background:#1e293b;color:#f8fafc;border:1px solid #334155;">
+        <option value="all">كل الأوضاع</option>
+        <option value="meaning">معنى فقط</option>
+        <option value="spelling">كتابة ومعنى ونطق</option>
+        <option value="pronunciation">نطق فقط</option>
+      </select>
+      <button type="button" onclick="lux60ResetProgress()" style="margin-right:auto;padding:8px 12px;border-radius:10px;border:1px solid #7f1d1d;background:transparent;color:#fca5a5;font-size:12px;cursor:pointer;">إعادة ضبط التقدم</button>
+    </div>
+    <div id="lux60-word-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;max-height:460px;overflow-y:auto;padding-left:4px;"></div>
+  </div>
+
+  <!-- تبويب اختبار الممارسة -->
+  <div id="lux60-panel-quiz" style="display:none;">
+    <div style="background:#1e293b;border-radius:16px;padding:18px;">
+      <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <select id="lux60-quiz-type" style="padding:7px 10px;border-radius:8px;background:#0f172a;color:#f8fafc;border:1px solid #334155;">
+            <option value="meaning">اختيار المعنى (MCQ)</option>
+            <option value="spelling">إملاء وكتابة (Dictation)</option>
+          </select>
+          <select id="lux60-quiz-day" style="padding:7px 10px;border-radius:8px;background:#0f172a;color:#f8fafc;border:1px solid #334155;">
+            <option value="all">اختبار شامل (60 كلمة)</option>
+            <option value="1">اليوم 1</option>
+            <option value="2">اليوم 2</option>
+            <option value="3">اليوم 3</option>
+            <option value="4">اليوم 4</option>
+            <option value="errors">مراجعة الأخطاء فقط</option>
+          </select>
+        </div>
+        <button type="button" onclick="lux60StartQuiz()" style="padding:8px 16px;border-radius:10px;border:none;background:#10b981;color:#0f172a;font-weight:800;cursor:pointer;">ابدأ الاختبار</button>
+      </div>
+      <div id="lux60-quiz-area" style="text-align:center;padding:12px 0;color:#94a3b8;">اضغط «ابدأ الاختبار» لتوليد الأسئلة.</div>
+    </div>
+  </div>
+
+  <!-- تبويب الأخطاء -->
+  <div id="lux60-panel-errors" style="display:none;">
+    <div id="lux60-errors-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;"></div>
+  </div>
+</section>
+
+<!-- ثانياً: كود الـ JavaScript البرمجي -->
+<script>
+(() => {
+  const LUX60_STORAGE_KEY = 'lux60_state_v1';
+  const RAW_WORDS = [
+    [1,'climate','المناخ'],[2,'emissions','الانبعاثات'],[3,'resources','الموارد'],[4,'renewable','متجدد'],[5,'environments','البيئات'],
+    [6,'warming','الاحترار'],[7,'economic','اقتصادي'],[8,'financial','مالي'],[9,'income','الدخل'],[10,'inequality','عدم المساواة'],
+    [11,'approach','نهج / أسلوب'],[12,'inevitable','حتمي'],[13,'however','ومع ذلك'],[14,'technologies','تقنيات'],[15,'industries','صناعات'],
+    [16,'predict','يتنبأ'],[17,'requires','يتطلب'],[18,'crucially','بشكل حاسم'],[19,'necessarily','بالضرورة'],[20,'AI','الذكاء الاصطناعي'],
+    [21,'exponential growth','نمو أسي'],[22,'global economy','الاقتصاد العالمي'],[23,'consequential','ذو أهمية كبيرة'],[24,'infinite','لا نهائي'],[25,'finite','محدود'],
+    [26,'economic growth','النمو الاقتصادي'],[27,'collective','جماعي'],[28,'quality of life','جودة الحياة'],[29,'maintain','يحافظ على'],[30,'purify','ينقي'],
+    [31,'labor','العمل / العمالة'],[32,'capital','رأس المال'],[33,'output','الإنتاج / الناتج'],[34,'efficiency','الكفاءة'],[35,'theoretically','نظرياً'],
+    [36,'new demand','طلب جديد'],[37,'imminent','وشيك'],[38,'fisheries','مصائد الأسماك'],[39,'civilization','الحضارة'],[40,'ingenuity','الإبداع / البراعة'],
+    [41,'GDP','الناتج المحلي الإجمالي'],[42,'re-engineer','إعادة هندسة'],[43,'post-growth economy','اقتصاد ما بعد النمو'],[44,'public transportation','النقل العام'],[45,'guarantee','يضمن'],
+    [46,'living wages','أجور معيشية'],[47,'universal access','وصول شامل'],[48,'health care','الرعاية الصحية'],[49,'dependent on','يعتمد على'],[50,'feasible','قابل للتنفيذ'],
+    [51,'scale down','يقلص الحجم'],[52,'deemed','يُعتبر'],[53,'resolve','يحل'],[54,'disagreements','الخلافات'],[55,'fundamentally','بشكل أساسي'],
+    [56,'daunting','شاق / صعب'],[57,'enlist','يستعين بـ'],[58,'sustainable','مستدام'],[59,'fossil fuels','الوقود الأحفوري'],[60,'carbon footprint','البصمة الكربونية']
+  ];
+
+  const LUX60_WORDS = RAW_WORDS.map(([id, en, ar]) => {
+    const day = Math.ceil(id / 15);
+    const pos = ((id - 1) % 15) + 1;
+    const mode = pos <= 6 ? 'meaning' : pos <= 11 ? 'spelling' : 'pronunciation';
+    return { id, en, ar, day, mode };
+  });
+
+  const MODE_LABELS = {
+    meaning: { text: 'معنى فقط', color: '#38bdf8' },
+    spelling: { text: 'كتابة ومعنى ونطق', color: '#a78bfa' },
+    pronunciation: { text: 'نطق فقط', color: '#34d399' }
+  };
+
+  let state = (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LUX60_STORAGE_KEY) || '{}');
+      return { done: saved.done || {}, errors: saved.errors || [] };
+    } catch {
+      return { done: {}, errors: [] };
+    }
+  })();
+
+  let quiz = { list: [], idx: 0, score: 0, type: 'meaning' };
+
+  function saveState() {
+    localStorage.setItem(LUX60_STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function toast(msg) {
+    if (typeof window.showToast === 'function') window.showToast(msg, 'success');
+    else console.log('[Lux60]', msg);
+  }
+
+  window.lux60Speak = (text) => {
+    if (!('speechSynthesis' in window)) return toast('المتصفح لا يدعم النطق الصوتي');
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US';
+    u.rate = 0.92;
+    window.speechSynthesis.speak(u);
+  };
+
+  window.lux60ToggleDone = (id) => {
+    if (state.done[id]) delete state.done[id];
+    else {
+      state.done[id] = new Date().toISOString().slice(0, 10);
+      if (window.SFX && typeof window.SFX.correct === 'function') window.SFX.correct();
+    }
+    saveState();
+    lux60UpdateStats();
+    lux60RenderList();
+  };
+
+  window.lux60ResetProgress = () => {
+    if (!confirm('هل تريد إعادة ضبط تقدم الـ 60 كلمة والأخطاء؟')) return;
+    state = { done: {}, errors: [] };
+    saveState();
+    lux60UpdateStats();
+    lux60RenderList();
+    lux60RenderErrors();
+    toast('تمت إعادة ضبط التقدم');
+  };
+
+  function lux60UpdateStats() {
+    const doneIds = Object.keys(state.done).map(Number);
+    const total = doneIds.length;
+    const today = new Date().toISOString().slice(0, 10);
+    const todayIds = doneIds.filter(id => state.done[id] === today);
+    const mDone = todayIds.filter(id => LUX60_WORDS[id - 1]?.mode === 'meaning').length;
+    const sDone = todayIds.filter(id => LUX60_WORDS[id - 1]?.mode === 'spelling').length;
+    const pDone = todayIds.filter(id => LUX60_WORDS[id - 1]?.mode === 'pronunciation').length;
+    
+    document.getElementById('lux60-total-label').textContent = total + ' / 60';
+    document.getElementById('lux60-total-bar').style.width = Math.round((total / 60) * 100) + '%';
+    document.getElementById('lux60-daily-label').textContent = todayIds.length + ' / 15';
+    document.getElementById('lux60-daily-bar').style.width = Math.min(100, Math.round((todayIds.length / 15) * 100)) + '%';
+    document.getElementById('lux60-breakdown').textContent = `معنى: ${mDone}/6 • كتابة: ${sDone}/5 • نطق: ${pDone}/4`;
+    document.getElementById('lux60-err-count').textContent = state.errors.length;
+  }
+
+  window.lux60RenderList = () => {
+    const dayFilter = document.getElementById('lux60-day-filter').value;
+    const modeFilter = document.getElementById('lux60-mode-filter').value;
+    const grid = document.getElementById('lux60-word-grid');
+    
+    const items = LUX60_WORDS.filter(w => 
+      (dayFilter === 'all' || String(w.day) === dayFilter) &&
+      (modeFilter === 'all' || w.mode === modeFilter)
+    );
+
+    grid.innerHTML = items.map(w => {
+      const checked = Boolean(state.done[w.id]);
+      const m = MODE_LABELS[w.mode];
+      return `
+        <div style="background:#1e293b;border:1px solid ${checked ? '#10b981' : '#334155'};border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:11px;color:${m.color};font-weight:700;">#${w.id} • يوم ${w.day} • ${m.text}</span>
+            <input type="checkbox" ${checked ? 'checked' : ''} onchange="lux60ToggleDone(${w.id})" style="width:16px;height:16px;cursor:pointer;" />
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;" dir="ltr">
+            <strong style="font-size:16px;color:#fff;">${w.en}</strong>
+            <button type="button" onclick="lux60Speak('${w.en.replace(/'/g, "\\'")}')" style="padding:4px 8px;border-radius:8px;border:none;background:#334155;color:#fff;cursor:pointer;">🔊</button>
+          </div>
+          <div style="font-size:13px;color:#cbd5e1;">${w.ar}</div>
+        </div>
+      `;
+    }).join('');
+  };
+
+  window.lux60RenderErrors = () => {
+    const box = document.getElementById('lux60-errors-list');
+    if (!state.errors.length) {
+      box.innerHTML = '<p style="grid-column:1/-1;text-align:center;color:#94a3b8;">لا توجد أخطاء مسجلة حالياً 🎉</p>';
+      return;
+    }
+
+    box.innerHTML = state.errors.map(id => {
+      const w = LUX60_WORDS.find(x => x.id === id);
+      if (!w) return '';
+      return `
+        <div style="background:#1e293b;border:1px solid #7f1d1d;border-radius:14px;padding:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;" dir="ltr">
+            <strong style="color:#fca5a5;">${w.en}</strong>
+            <button type="button" onclick="lux60Speak('${w.en.replace(/'/g, "\\'")}')" style="padding:4px 8px;border-radius:8px;border:none;background:#334155;color:#fff;cursor:pointer;">🔊</button>
+          </div>
+          <div style="font-size:13px;color:#cbd5e1;margin-top:6px;">${w.ar}</div>
+        </div>
+      `;
+    }).join('');
+  };
+
+  window.lux60SetTab = (tab) => {
+    ['study', 'quiz', 'errors'].forEach(t => {
+      document.getElementById('lux60-panel-' + t).style.display = t === tab ? 'block' : 'none';
+      const btn = document.getElementById('lux60-tab-' + t);
+      btn.style.background = t === tab ? '#4f46e5' : '#1e293b';
+      btn.style.color = t === tab ? '#fff' : '#cbd5e1';
+    });
+    if (tab === 'errors') lux60RenderErrors();
+  };
+
+  window.lux60StartQuiz = () => {
+    const type = document.getElementById('lux60-quiz-type').value;
+    const day = document.getElementById('lux60-quiz-day').value;
+
+    let pool = day === 'all' ? [...LUX60_WORDS] 
+             : day === 'errors' ? LUX60_WORDS.filter(w => state.errors.includes(w.id))
+             : LUX60_WORDS.filter(w => String(w.day) === day);
+
+    if (!pool.length) {
+      document.getElementById('lux60-quiz-area').innerHTML = '<p style="color:#fbbf24;">لا توجد كلمات في هذا النطاق لبدء الاختبار.</p>';
+      return;
+    }
+
+    pool.sort(() => Math.random() - 0.5);
+    quiz = { list: pool.slice(0, Math.min(10, pool.length)), idx: 0, score: 0, type };
+    lux60RenderQuestion();
+  };
+
+  function lux60RenderQuestion() {
+    const area = document.getElementById('lux60-quiz-area');
+    if (quiz.idx >= quiz.list.length) {
+      area.innerHTML = `
+        <h3 style="color:#34d399;margin:0 0 8px;">انتهى الاختبار! نتيجتك: ${quiz.score} / ${quiz.list.length}</h3>
+        <button type="button" onclick="lux60StartQuiz()" style="padding:8px 16px;border-radius:10px;border:none;background:#4f46e5;color:#fff;font-weight:700;cursor:pointer;">إعادة المحاولة</button>
+      `;
+      lux60UpdateStats();
+      return;
+    }
+
+    const q = quiz.list[quiz.idx];
+    if (quiz.type === 'meaning') {
+      const distractors = LUX60_WORDS.filter(x => x.id !== q.id).sort(() => Math.random() - 0.5).slice(0, 3);
+      const opts = [q, ...distractors].sort(() => Math.random() - 0.5);
+
+      area.innerHTML = `
+        <p style="font-size:12px;color:#94a3b8;">سؤال ${quiz.idx + 1} من ${quiz.list.length}</p>
+        <div style="font-size:24px;font-weight:800;color:#fff;margin:8px 0;" dir="ltr">
+          ${q.en} 
+          <button type="button" onclick="lux60Speak('${q.en.replace(/'/g, "\\'")}')" style="font-size:16px;padding:4px 8px;border-radius:8px;border:none;background:#334155;color:#fff;cursor:pointer;">🔊</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:14px;">
+          ${opts.map(o => `<button type="button" onclick="lux60CheckAnswer(${o.id === q.id}, ${q.id})" style="padding:10px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#f8fafc;cursor:pointer;font-weight:700;">${o.ar}</button>`).join('')}
+        </div>
+      `;
+    } else {
+      area.innerHTML = `
+        <p style="font-size:12px;color:#94a3b8;">سؤال ${quiz.idx + 1} من ${quiz.list.length} — اكتب الكلمة الإنجليزية</p>
+        <div style="font-size:20px;font-weight:700;color:#fff;margin:8px 0;">
+          ${q.ar} 
+          <button type="button" onclick="lux60Speak('${q.en.replace(/'/g, "\\'")}')" style="font-size:14px;padding:4px 8px;border-radius:8px;border:none;background:#334155;color:#fff;cursor:pointer;">🔊 استمع</button>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:center;margin-top:12px;" dir="ltr">
+          <input id="lux60-spell-input" type="text" placeholder="Type the word..." style="padding:10px 12px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff;min-width:220px;" />
+          <button type="button" onclick="lux60CheckSpelling(${q.id})" style="padding:10px 16px;border-radius:10px;border:none;background:#4f46e5;color:#fff;font-weight:700;cursor:pointer;">تحقق</button>
+        </div>
+      `;
+    }
+  }
+
+  window.lux60CheckAnswer = (ok, id) => {
+    if (ok) {
+      quiz.score++;
+      state.errors = state.errors.filter(e => e !== id);
+    } else if (!state.errors.includes(id)) {
+      state.errors.push(id);
+    }
+    saveState();
+    quiz.idx++;
+    lux60RenderQuestion();
+  };
+
+  window.lux60CheckSpelling = (id) => {
+    const q = LUX60_WORDS.find(x => x.id === id);
+    const val = (document.getElementById('lux60-spell-input').value || '').trim().toLowerCase();
+    const ok = val === q.en.toLowerCase();
+    if (!ok) toast('الإجابة الصحيحة: ' + q.en);
+    lux60CheckAnswer(ok, id);
+  };
+
+  lux60UpdateStats();
+  lux60RenderList();
+})();
+</script>
+<!-- ========== نهاية وحدة نظام الـ 60 كلمة ========== -->
 </body>
 </html>
