@@ -200,7 +200,7 @@
     <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50 w-full h-full"></canvas>
 
     <!-- Toast Notifications -->
-    <div id="toast-container" class="fixed top-20 left-4 right-4 sm:right-auto z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+    <div id="toast-container" class="fixed top-20 left-4 right-4 sm:right-auto z-[70] flex flex-col gap-2 max-w-sm pointer-events-none"></div>
 
     <!-- Stage Auto-Translation Loading Overlay -->
     <div id="stage-prep-overlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
@@ -556,6 +556,13 @@
                             <input type="checkbox" id="anki-autoplay" checked class="accent-indigo-500 w-4 h-4 rounded">
                             <span>نطق تلقائي</span>
                         </label>
+                        <label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer text-xs font-semibold text-slate-300">
+                            <input type="checkbox" id="anki-speak-meaning" checked class="accent-emerald-500 w-4 h-4 rounded">
+                            <span>نطق المعنى عند الكشف</span>
+                        </label>
+                        <button type="button" onclick="ankiMgrOpen()" class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-extrabold transition">
+                            <span>🛠️</span><span>إدارة قائمة أنكي</span>
+                        </button>
                     </div>
 
                     <div class="flex items-center gap-2 flex-wrap text-xs font-bold">
@@ -644,6 +651,7 @@
                                         <div class="text-[11px] text-slate-400 font-semibold mb-0.5">المعنى الدقيق</div>
                                         <div id="anki-back-arabic" class="text-2xl sm:text-3xl font-black text-emerald-400"></div>
                                     </div>
+                                    <div id="anki-back-explain" class="hidden text-xs text-slate-300 leading-relaxed bg-slate-950/60 border border-slate-800 rounded-xl p-2.5 space-y-1"></div>
 
                                     <div id="anki-back-example-box" class="hidden bg-slate-950/80 border border-slate-800 rounded-2xl p-3 space-y-1">
                                         <div class="flex items-center justify-between gap-2" dir="ltr">
@@ -709,6 +717,17 @@
                             <span id="anki-lbl-easy" class="text-[11px] opacity-80 mt-0.5">4 أيام</span>
                         </button>
                     </div>
+                </div>
+
+                <!-- Card quick controls: frequency + remove -->
+                <div id="anki-card-tools" class="mt-3 flex flex-wrap items-center justify-center gap-2 bg-slate-900/70 border border-slate-800 rounded-2xl p-2.5 text-[11px] font-bold">
+                    <span class="text-slate-400">تكرار الكلمة دي:</span>
+                    <button type="button" data-f="high" onclick="ankiCardSetFreq('high')" class="px-2.5 py-1.5 rounded-lg border border-rose-500/40 text-rose-300 bg-rose-500/10 hover:bg-rose-500/25 transition">🔥 كتير</button>
+                    <button type="button" data-f="normal" onclick="ankiCardSetFreq('normal')" class="px-2.5 py-1.5 rounded-lg border border-slate-600 text-slate-200 bg-slate-800/60 hover:bg-slate-700 transition">⚖️ عادي</button>
+                    <button type="button" data-f="low" onclick="ankiCardSetFreq('low')" class="px-2.5 py-1.5 rounded-lg border border-cyan-500/40 text-cyan-300 bg-cyan-500/10 hover:bg-cyan-500/25 transition">🐢 قليل</button>
+                    <span class="w-px h-5 bg-slate-700 mx-1"></span>
+                    <button type="button" onclick="ankiCardClearMistake()" class="px-2.5 py-1.5 rounded-lg border border-amber-500/40 text-amber-300 bg-amber-500/10 hover:bg-amber-500/25 transition">✅ شيلها من الأخطاء</button>
+                    <button type="button" onclick="ankiCardExclude()" class="px-2.5 py-1.5 rounded-lg border border-slate-600 text-slate-300 bg-slate-800/60 hover:bg-slate-700 transition">🚫 استبعد من أنكي</button>
                 </div>
 
                 <!-- Interactive Session Queue List (Browse all words/mistakes directly) -->
@@ -939,6 +958,92 @@
                         <span id="stages-total-info" class="text-xs text-slate-400 font-bold"></span>
                     </div>
                     <div id="stages-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5"></div>
+                </div>
+
+                <!-- ===== اختار كلماتك + تدرّب قبل الامتحان ===== -->
+                <div id="cw-section" class="bg-slate-900/80 border border-emerald-500/30 rounded-3xl p-4 sm:p-5 shadow-xl space-y-4">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-10 h-10 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 text-xl">🎯</div>
+                        <div>
+                            <h3 class="text-sm sm:text-base font-extrabold text-white">اختار كلماتك وتدرّب عليها قبل ما تمتحن</h3>
+                            <p class="text-[11px] sm:text-xs text-slate-400">اختار 40 أو 50 أو 60 كلمة — هتتدرب بالصورة والمعنى والجملة والنطق، وبعدها تمتحن نفسك فيها</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                        <div class="sm:col-span-4">
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">القائمة</label>
+                            <select id="cw-deck-select" onchange="cwRenderList()" class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-bold text-white outline-none"></select>
+                        </div>
+                        <div class="sm:col-span-5">
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">بحث</label>
+                            <input id="cw-search" type="text" autocomplete="off" oninput="cwRenderList()" placeholder="ابحث بالإنجليزي أو العربي..." class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-bold text-white outline-none" />
+                        </div>
+                        <div class="sm:col-span-3">
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">عرض</label>
+                            <select id="cw-filter" onchange="cwRenderList()" class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-bold text-white outline-none">
+                                <option value="all">كل الكلمات</option>
+                                <option value="mistakes">كلمات غلطت فيها</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                        <span class="text-slate-400">اختيار سريع:</span>
+                        <input id="cw-n" type="number" min="1" max="500" value="40" class="w-16 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white text-center font-en outline-none focus:border-emerald-500" />
+                        <button type="button" onclick="cwPickFirst()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition">أول كلمات</button>
+                        <button type="button" onclick="cwPickRandom()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition">🎲 عشوائي</button>
+                        <button type="button" onclick="cwPickVisible()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition">كل الظاهر</button>
+                        <button type="button" onclick="cwClearSel()" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 transition">مسح الاختيار</button>
+                        <span id="cw-count" class="mr-auto px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-extrabold">اخترت 0 كلمة</span>
+                    </div>
+
+                    <div id="cw-list" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-72 overflow-y-auto p-1 rounded-2xl bg-slate-950/50 border border-slate-800"></div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-[11px] font-bold">
+                        <div>
+                            <label class="block text-slate-400 mb-1">لهجة النطق</label>
+                            <select id="cw-accent" onchange="cwSaveSettings()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-white outline-none">
+                                <option value="en-US">🇺🇸 أمريكي</option>
+                                <option value="en-GB">🇬🇧 بريطاني</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-slate-400 mb-1">كلمات في كل حزمة</label>
+                            <select id="cw-pack" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-white outline-none">
+                                <option value="5">5 كلمات</option>
+                                <option value="8">8 كلمات</option>
+                                <option value="10">10 كلمات</option>
+                            </select>
+                        </div>
+                        <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer text-slate-300 mt-5">
+                            <input type="checkbox" id="cw-autospeak" checked onchange="cwSaveSettings()" class="accent-emerald-500 w-4 h-4"><span>نطق تلقائي</span>
+                        </label>
+                        <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer text-slate-300 mt-5" title="صوت طبيعي من Gemini بدل صوت المتصفح (يحتاج مفتاح)">
+                            <input type="checkbox" id="cw-gemvoice" onchange="cwSaveSettings()" class="accent-indigo-500 w-4 h-4"><span>صوت Gemini</span>
+                        </label>
+                        <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer text-slate-300 col-span-2">
+                            <input type="checkbox" id="cw-renew" onchange="cwSaveSettings()" class="accent-cyan-500 w-4 h-4"><span>🎨 جدّد الصور القديمة بصور Gemini (يستهلك حصة الصور)</span>
+                        </label>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <button type="button" onclick="cwStartPractice()" class="flex-1 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-sm sm:text-base font-black shadow-xl shadow-emerald-600/20 transition flex items-center justify-center gap-2">
+                            <span>🏋️</span><span>ابدأ التدريب بالصور</span>
+                        </button>
+                        <div class="flex-1 flex gap-2">
+                            <select id="cw-exam-mode" class="bg-slate-950 border border-slate-700 rounded-2xl px-3 text-xs font-bold text-white outline-none">
+                                <option value="quiz">اختيار المعنى</option>
+                                <option value="ar-en">عربي ← إنجليزي</option>
+                                <option value="audio">تحدي الاستماع</option>
+                                <option value="spell">الإملاء</option>
+                                <option value="match">توصيل الكلمات</option>
+                            </select>
+                            <button type="button" onclick="cwStartExam()" class="flex-1 px-4 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-sm font-black shadow-xl shadow-indigo-600/20 transition flex items-center justify-center gap-2">
+                                <span>📝</span><span>امتحن نفسك</span>
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -2345,6 +2450,7 @@
         let activeTab = 'dictionary';
 
         let ankiMistakesOnly = false;
+        let ankiHighRepeat = new Set();
         let ankiVaultMode = false;
         let selectedGameMode = 'quiz';
         let selectedStageNum = 1;
@@ -2399,9 +2505,22 @@
                 needsReview: Boolean(raw.needsReview),
                 nextReview: raw.nextReview || 0,
                 status: raw.status || 'new',
-                createdAt: raw.createdAt || Date.now()
+                createdAt: raw.createdAt || Date.now(),
+                gameMistakes: raw.gameMistakes || 0,
+                mistakeLog: Array.isArray(raw.mistakeLog) ? raw.mistakeLog.slice(-30) : [],
+                lastMistakeAt: raw.lastMistakeAt || 0,
+                freq: raw.freq || 'normal',
+                ankiOff: Boolean(raw.ankiOff),
+                imgSrc: raw.imgSrc || '',
+                defEn: (raw.defEn || '').trim(),
+                explainAr: (raw.explainAr || '').trim(),
+                cxEn: (raw.cxEn || '').trim(),
+                cxAr: (raw.cxAr || '').trim()
             };
         }
+
+        function lexiEsc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+        function ankiMistakeCount(w) { return Math.max(w.gameMistakes || 0, w.lapses || 0); }
 
         function openDB() {
             return new Promise((resolve) => {
@@ -2585,15 +2704,25 @@
         async function flagWordMistakeToAnki(wordObj) {
             if (!wordObj) return;
             const w = allWords.find(x => x.id === wordObj.id) || wordObj;
-            w.nextReview = Date.now();
+            const nowTs = Date.now();
             w.ease = Math.max(1.3, (w.ease || 2.5) - 0.2);
             w.lapses = (w.lapses || 0) + 1;
-            w.needsReview = true;
-            if (w.status === 'mastered') w.status = 'learning';
+            w.gameMistakes = (w.gameMistakes || 0) + 1;
+            w.lastMistakeAt = nowTs;
+            w.mistakeLog = [...(w.mistakeLog || []), nowTs].slice(-30);
+            if (!w.ankiOff) {
+                // تكرار "قليل" = تظهر بعد يومين، غير كده تظهر فوراً
+                w.nextReview = w.freq === 'low' ? nowTs + 2 * 86400000 : nowTs;
+                w.needsReview = true;
+                if (w.status === 'mastered') w.status = 'learning';
+            }
 
             await dbPut('words', w);
             refreshGlobalStats();
-            showToast(`تم إرسال الكلمة [${w.en}] إلى مراجعة أنكي الفورية 🔄`, 'mistake');
+            const n = ankiMistakeCount(w);
+            showToast(w.ankiOff
+                ? `غلطت في [${w.en}] (${n} مرة) — الكلمة مستبعدة من أنكي`
+                : `تم إرسال [${w.en}] إلى أنكي 🔄 — غلطت فيها ${n} ${n === 1 ? 'مرة' : 'مرات'}`, 'mistake');
         }
 
         // ============================================================================
@@ -2666,24 +2795,50 @@
             }
         }
 
-        function speakEnglish(text, rate = 1.0) {
+        function lexiPickVoice(accent) {
+            const voices = window.speechSynthesis.getVoices() || [];
+            const norm = v => (v.lang || '').replace('_', '-').toLowerCase();
+            const want = (accent || 'en-US').toLowerCase();
+            const pref = want === 'en-gb'
+                ? ['Google UK English Female', 'Google UK English Male', 'Libby', 'Sonia', 'Serena', 'Daniel', 'Kate', 'Natural']
+                : ['Google US English', 'Samantha', 'Aria', 'Jenny', 'Joanna', 'Zira', 'Natural'];
+            const same = voices.filter(v => norm(v) === want);
+            for (const nm of pref) { const f = same.find(v => v.name.includes(nm)); if (f) return f; }
+            if (same.length) return same[0];
+            const base = voices.filter(v => norm(v).startsWith('en'));
+            for (const nm of pref) { const f = base.find(v => v.name.includes(nm)); if (f) return f; }
+            return base[0] || null;
+        }
+        function lexiGetAccent() { try { return localStorage.getItem('lexi_accent') || 'en-US'; } catch (e) { return 'en-US'; } }
+
+        function lexiBrowserSpeak(text, rate = 1.0) {
             if (!('speechSynthesis' in window) || !text) return;
             if (_lexiSpeakTimer) { clearTimeout(_lexiSpeakTimer); _lexiSpeakTimer = null; }
             window.speechSynthesis.cancel();
             _lexiSpeakTimer = setTimeout(() => {
+                const accent = lexiGetAccent();
                 const utter = new SpeechSynthesisUtterance(text);
-                utter.lang = 'en-US';
+                utter.lang = accent;
                 utter.rate = rate;
-                const voices = window.speechSynthesis.getVoices();
-                const pref = voices.find(v => v.lang.includes('en-US') && (v.name.includes('Google') || v.name.includes('Natural') || v.name.includes('Samantha') || v.name.includes('Aria')))
-                    || voices.find(v => v.lang.toLowerCase().includes('en-us'))
-                    || voices.find(v => v.lang.startsWith('en'));
-                if (pref) utter.voice = pref;
+                const v = lexiPickVoice(accent);
+                if (v) utter.voice = v;
                 _lexiActiveUtter = utter;
                 utter.onend = () => { _lexiActiveUtter = null; };
                 utter.onerror = () => { _lexiActiveUtter = null; };
                 window.speechSynthesis.speak(utter);
             }, 45);
+        }
+
+        function speakEnglish(text, rate = 1.0) {
+            if (!text) return;
+            let useGem = false;
+            try { useGem = localStorage.getItem('lexi_tts_gemini') === '1' && Boolean(getGeminiApiKey()); } catch (e) {}
+            if (useGem && typeof lexiGeminiSpeak === 'function') {
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                lexiGeminiSpeak(text, rate).then(ok => { if (!ok) lexiBrowserSpeak(text, rate); }).catch(() => lexiBrowserSpeak(text, rate));
+                return;
+            }
+            lexiBrowserSpeak(text, rate);
         }
 
         function launchConfetti(count = 70) {
@@ -2800,7 +2955,7 @@ Return ONLY a valid JSON array of objects with keys: "word", "ar", "pos", "exEn"
 Input words: ${JSON.stringify(list)}`;
 
             try {
-                const r = await lexiCallGemini({ prompt, jsonMode: true, temperature: 0.15, timeoutMs: 30000 });
+                const r = await lexiCallGemini({ prompt, jsonMode: true, temperature: 0.15, timeoutMs: 45000 });
                 if (!r.ok || !r.json) return null;
                 const parsed = r.json;
 
@@ -2889,60 +3044,65 @@ Input words: ${JSON.stringify(list)}`;
             }
         }
 
+        async function lexiRunPool(items, concurrency, worker) {
+            let i = 0;
+            const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+                while (i < items.length) {
+                    const idx = i++;
+                    try { await worker(items[idx], idx); } catch (e) { /* skip */ }
+                }
+            });
+            await Promise.all(runners);
+        }
+
+        // ترجمة سريعة: دفعات Gemini متوازية (3 × 20 كلمة) + قاموس جوجل بـ 8 طلبات متوازية
         async function translateWordsSequentially(wordsList, onProgress = null, shouldCancel = () => false, forceUpgrade = false) {
             const total = wordsList.length;
             if (total === 0) return 0;
-
             const hasKey = Boolean(getGeminiApiKey());
-            const batchSize = hasKey ? 12 : 6;
             let completed = 0;
+            const tick = () => { completed++; if (onProgress) onProgress(completed, total); };
+            const applyRes = (w, r) => {
+                w.ar = r.ar; w.arabic = r.ar;
+                if (r.pos) w.pos = r.pos;
+                if (r.exEn) w.exEn = r.exEn;
+                if (r.exAr) w.exAr = r.exAr;
+                if (r.visualPrompt) w.visualPrompt = r.visualPrompt;
+            };
+            const flush = async (arr) => { if (arr.length) await dbPutBatch('words', arr); };
 
-            for (let i = 0; i < total; i += batchSize) {
-                if (shouldCancel()) break;
-                const chunk = wordsList.slice(i, i + batchSize);
+            const rest = [];
+            const curatedUpdated = [];
+            for (const w of wordsList) {
+                const c = PTE_CURATED_DICT[w.en.toLowerCase().trim()];
+                if (c && c.ar) { applyRes(w, c); curatedUpdated.push(w); tick(); } else rest.push(w);
+            }
+            await flush(curatedUpdated);
 
-                const needsApiChunk = hasKey
-                    ? chunk.filter(w => !PTE_CURATED_DICT[w.en.toLowerCase().trim()])
-                    : [];
-
-                let geminiMap = null;
-                if (needsApiChunk.length > 0) {
-                    geminiMap = await callGeminiLexiconBatch(needsApiChunk);
-                }
-
-                const updated = [];
-                for (const w of chunk) {
-                    if (shouldCancel()) break;
-                    const low = w.en.toLowerCase().trim();
-                    const curated = PTE_CURATED_DICT[low];
-                    const gem = geminiMap ? geminiMap.get(low) : null;
-
-                    let resolved = null;
-                    if (curated) {
-                        resolved = curated;
-                    } else if (gem && gem.ar) {
-                        resolved = gem;
-                    } else {
-                        resolved = await fetchGoogleDictionarySingle(w.en);
+            let needFallback = rest;
+            if (hasKey && rest.length) {
+                const chunks = [];
+                for (let i = 0; i < rest.length; i += 20) chunks.push(rest.slice(i, i + 20));
+                const misses = [];
+                await lexiRunPool(chunks, 3, async (chunk) => {
+                    if (shouldCancel()) return;
+                    const map = await callGeminiLexiconBatch(chunk);
+                    const upd = [];
+                    for (const w of chunk) {
+                        const g = map ? map.get(w.en.toLowerCase().trim()) : null;
+                        if (g && g.ar) { applyRes(w, g); upd.push(w); tick(); } else misses.push(w);
                     }
-
-                    if (resolved && resolved.ar) {
-                        w.ar = resolved.ar;
-                        w.arabic = resolved.ar;
-                        if (resolved.pos) w.pos = resolved.pos;
-                        if (resolved.exEn) w.exEn = resolved.exEn;
-                        if (resolved.exAr) w.exAr = resolved.exAr;
-                        if (resolved.visualPrompt) w.visualPrompt = resolved.visualPrompt;
-                        updated.push(w);
-                    }
-
-                    completed++;
-                    if (onProgress) onProgress(completed, total);
-                }
-
-                if (updated.length > 0) {
-                    await dbPutBatch('words', updated);
-                }
+                    await flush(upd);
+                });
+                needFallback = misses;
+            }
+            if (needFallback.length && !shouldCancel()) {
+                await lexiRunPool(needFallback, 8, async (w) => {
+                    if (shouldCancel()) return;
+                    const r = await fetchGoogleDictionarySingle(w.en);
+                    if (r && r.ar) { applyRes(w, r); await dbPut('words', w); }
+                    tick();
+                });
             }
             return completed;
         }
@@ -3007,6 +3167,134 @@ Input words: ${JSON.stringify(list)}`;
             processImageQueue();
         }
 
+        const lexiImgInflight = new Map();
+        let lexiImgActive = 0;
+        async function lexiImgSlot() { while (lexiImgActive >= 2) await new Promise(r => setTimeout(r, 150)); lexiImgActive++; }
+        function lexiImgRelease() { lexiImgActive = Math.max(0, lexiImgActive - 1); }
+
+        function lexiShrinkImage(dataUrl, maxSide = 512) {
+            return new Promise(resolve => {
+                try {
+                    const img = new Image();
+                    img.onload = () => {
+                        try {
+                            const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+                            const cw = Math.max(1, Math.round(img.naturalWidth * scale));
+                            const ch = Math.max(1, Math.round(img.naturalHeight * scale));
+                            const c = document.createElement('canvas');
+                            c.width = cw; c.height = ch;
+                            c.getContext('2d').drawImage(img, 0, 0, cw, ch);
+                            resolve(c.toDataURL('image/jpeg', 0.86));
+                        } catch (e) { resolve(dataUrl); }
+                    };
+                    img.onerror = () => resolve(dataUrl);
+                    img.src = dataUrl;
+                } catch (e) { resolve(dataUrl); }
+            });
+        }
+
+        // توليد صورة حقيقية بـ Gemini (يجرب الموديلات بالترتيب ويحفظ اللي اشتغل)
+        async function lexiGeminiImage(prompt) {
+            const key = getGeminiApiKey();
+            if (!key) return null;
+            if (Date.now() < (window.__lexiImgCooldown || 0)) return null;
+            let cached = '';
+            try { cached = localStorage.getItem('lexi_img_model') || ''; } catch (e) {}
+            const models = [cached, 'gemini-2.5-flash-image', 'gemini-2.5-flash-image-preview', 'gemini-2.0-flash-preview-image-generation', 'gemini-2.0-flash-exp-image-generation']
+                .filter((m, i, a) => m && a.indexOf(m) === i);
+            let lastErr = '';
+            let hardFails = 0;
+            for (const model of models) {
+                try {
+                    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+                    const res = await fetchWithTimeout(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{ parts: [{ text: prompt }] }],
+                            generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
+                        })
+                    }, 50000);
+                    if (res.status === 429) {
+                        lastErr = 'وصلت للحد المجاني لتوليد الصور (429)';
+                        window.__lexiImgCooldown = Date.now() + 45000;
+                        window.__lexiImgErr = lastErr;
+                        return null;
+                    }
+                    if (!res.ok) { lastErr = `الموديل ${model} رجّع ${res.status}`; hardFails++; continue; }
+                    const data = await res.json();
+                    const parts = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+                    const part = parts.find(x => x.inlineData || x.inline_data);
+                    if (!part) { lastErr = 'Gemini ما رجّعش صورة'; continue; }
+                    const inl = part.inlineData || part.inline_data;
+                    try { localStorage.setItem('lexi_img_model', model); } catch (e) {}
+                    window.__lexiImgErr = '';
+                    return await lexiShrinkImage(`data:${inl.mimeType || inl.mime_type || 'image/png'};base64,${inl.data}`);
+                } catch (e) { lastErr = 'تعذر الاتصال بـ Gemini'; }
+            }
+            window.__lexiImgErr = lastErr;
+            if (hardFails >= models.length) window.__lexiImgCooldown = Date.now() + 10 * 60000;
+            return null;
+        }
+
+        function lexiGenerateImageForWord(w, force = false) {
+            if (lexiImgInflight.has(w.id)) return lexiImgInflight.get(w.id);
+            const p = (async () => {
+                await lexiImgSlot();
+                try {
+                    if (!w.visualPrompt) {
+                        const low = w.en.toLowerCase().trim();
+                        if (PTE_CURATED_DICT[low] && PTE_CURATED_DICT[low].visualPrompt) {
+                            w.visualPrompt = PTE_CURATED_DICT[low].visualPrompt;
+                        } else if (getGeminiApiKey()) {
+                            await translateWordsSequentially([w], null, () => false, true);
+                        } else if (!w.exEn) {
+                            const dictInfo = await fetchGoogleDictionarySingle(w.en);
+                            if (dictInfo && dictInfo.visualPrompt) w.visualPrompt = dictInfo.visualPrompt;
+                            if (dictInfo && dictInfo.exEn && !w.exEn) w.exEn = dictInfo.exEn;
+                        }
+                    }
+                    const cleanWord = w.en.replace(/[^\w\s'-]/g, '').trim();
+                    const sceneCore = w.visualPrompt
+                        ? w.visualPrompt
+                        : (w.exEn ? `A clear realistic visual scene illustrating: ${w.exEn}` : `A clear realistic photograph illustrating the meaning of ${cleanWord}`);
+
+                    let url = '', src = '';
+                    if (getGeminiApiKey()) {
+                        const gPrompt = `Create one clear, high-quality, photorealistic square image that makes the meaning of the English word "${cleanWord}"${w.pos ? ` (${w.pos})` : ''}${w.ar ? `, Arabic meaning: ${w.ar}` : ''} instantly obvious to a language learner. Scene: ${sceneCore}. One clear focal subject, bright natural lighting, simple uncluttered background. Absolutely no text, letters, numbers, captions, logos or watermarks anywhere in the image.`;
+                        const g = await lexiGeminiImage(gPrompt);
+                        if (g) { url = g; src = 'gemini'; }
+                    }
+                    if (!url) {
+                        const prompt = `${sceneCore}, clear realistic photography, bright natural lighting, high detail, centered subject, no text, no letters, no watermark`;
+                        try {
+                            const seed = Math.floor(Math.random() * 1000000);
+                            url = await preloadImageWithTimeout(`https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=512&height=512&model=flux&nologo=true&seed=${seed}`, 18000);
+                            src = 'pollinations';
+                        } catch (e1) {
+                            try {
+                                const seed2 = Math.floor(Math.random() * 1000000);
+                                url = await preloadImageWithTimeout(`https://image.pollinations.ai/prompt/${encodeURIComponent(sceneCore + ', realistic photo, no text')}?width=512&height=512&nologo=true&seed=${seed2}`, 15000);
+                                src = 'pollinations';
+                            } catch (e2) {
+                                url = buildVisualSvgDataUrl(w); src = 'svg';
+                            }
+                        }
+                        if (getGeminiApiKey() && window.__lexiImgErr && !window.__lexiImgToastShown) {
+                            window.__lexiImgToastShown = true;
+                            showToast(`Gemini ما ولّدش الصورة (${window.__lexiImgErr}) — استخدمت مولّد بديل مجاني`, 'info');
+                        }
+                    }
+                    w.imageUrl = url; w.imgSrc = src;
+                    await dbPut('words', w);
+                    return url;
+                } finally { lexiImgRelease(); }
+            })();
+            lexiImgInflight.set(w.id, p);
+            p.then(() => lexiImgInflight.delete(w.id), () => lexiImgInflight.delete(w.id));
+            return p;
+        }
+
         async function processImageQueue() {
             if (isProcessingImgQueue) return;
             isProcessingImgQueue = true;
@@ -3014,48 +3302,14 @@ Input words: ${JSON.stringify(list)}`;
                 const { wordId, silent } = imageQueue.shift();
                 const w = allWords.find(x => x.id === wordId);
                 if (!w) { loadingImgWords.delete(wordId); continue; }
-
-                if (!w.visualPrompt) {
-                    const low = w.en.toLowerCase().trim();
-                    if (PTE_CURATED_DICT[low]?.visualPrompt) {
-                        w.visualPrompt = PTE_CURATED_DICT[low].visualPrompt;
-                    } else if (getGeminiApiKey()) {
-                        await translateWordsSequentially([w], null, () => false, true);
-                    } else if (!w.exEn) {
-                        const dictInfo = await fetchGoogleDictionarySingle(w.en);
-                        if (dictInfo?.visualPrompt) w.visualPrompt = dictInfo.visualPrompt;
-                        if (dictInfo?.exEn && !w.exEn) w.exEn = dictInfo.exEn;
-                    }
-                }
-
-                const cleanWord = w.en.replace(/[^\w\s'-]/g, '').trim();
-                const sceneCore = w.visualPrompt
-                    ? w.visualPrompt
-                    : (w.exEn ? `A clear realistic visual scene illustrating: ${w.exEn}` : `A clear realistic photograph illustrating the meaning of ${cleanWord}`);
-
-                const prompt = `${sceneCore}, clear realistic photography, bright natural lighting, high detail, centered subject, no text, no letters, no watermark`;
-                let url = '';
                 try {
-                    const seed = Math.floor(Math.random() * 1000000);
-                    const polliFlux = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=512&height=512&model=flux&nologo=true&seed=${seed}`;
-                    url = await preloadImageWithTimeout(polliFlux, 18000);
-                } catch (e1) {
-                    try {
-                        const seed2 = Math.floor(Math.random() * 1000000);
-                        const polliFallback = `https://image.pollinations.ai/prompt/${encodeURIComponent(sceneCore + ", realistic photo, no text")}?width=512&height=512&nologo=true&seed=${seed2}`;
-                        url = await preloadImageWithTimeout(polliFallback, 15000);
-                    } catch (e2) {
-                        url = buildVisualSvgDataUrl(w);
-                    }
-                }
-
-                w.imageUrl = url;
-                await dbPut('words', w);
-                if (!silent) showToast(`تم تجهيز الصورة البصرية المعبرة لكلمة "${w.en}"`, 'success');
+                    await lexiGenerateImageForWord(w, true);
+                    if (!silent) showToast(`تم تجهيز الصورة البصرية المعبرة لكلمة "${w.en}"`, 'success');
+                } catch (e) { /* keep going */ }
                 loadingImgWords.delete(wordId);
                 if (activeTab === 'dictionary') renderDictPage();
                 if (activeTab === 'anki') renderAnkiCard();
-                await new Promise(r => setTimeout(r, 350));
+                await new Promise(r => setTimeout(r, 120));
             }
             isProcessingImgQueue = false;
         }
@@ -3398,6 +3652,10 @@ Input words: ${JSON.stringify(list)}`;
                 if (reps === 0) interval = 4; else if (reps === 1) interval = 10; else interval = Math.round(interval * ef * 1.3);
                 reps += 1; nextMs = interval * 86400000; status = interval >= 10 ? 'mastered' : 'learning';
             }
+            if (rating > 0) {
+                const f = word.freq === 'high' ? 0.5 : word.freq === 'low' ? 2 : 1;
+                nextMs = Math.max(60 * 1000, Math.round(nextMs * f));
+            }
             return { ef, reps, interval, nextReview: Date.now() + nextMs, status, nextMs };
         }
 
@@ -3424,7 +3682,7 @@ Input words: ${JSON.stringify(list)}`;
 
         async function remindAllHistoricalMistakes() {
             const deckId = document.getElementById('anki-deck-select').value;
-            const scoped = deckId === 'ALL' ? allWords : allWords.filter(w => w.deckId === deckId);
+            const scoped = (deckId === 'ALL' ? allWords : allWords.filter(w => w.deckId === deckId)).filter(w => !w.ankiOff);
             const historical = scoped.filter(w => w.needsReview || (w.lapses && w.lapses > 0));
             if (historical.length === 0) {
                 showToast('لا توجد أخطاء مسجلة في هذه القائمة بعد!', 'info');
@@ -3448,8 +3706,9 @@ Input words: ${JSON.stringify(list)}`;
         function initAnkiSession(forceNew = false) {
             const deckId = document.getElementById('anki-deck-select').value;
             const limit = parseInt(document.getElementById('anki-limit-select').value, 10) || 20;
-            const scoped = deckId === 'ALL' ? allWords : allWords.filter(w => w.deckId === deckId);
+            const scoped = (deckId === 'ALL' ? allWords : allWords.filter(w => w.deckId === deckId)).filter(w => !w.ankiOff);
             const now = Date.now();
+            ankiHighRepeat = new Set();
 
             const gameMistakes = scoped.filter(w => w.needsReview);
             const historicalVault = scoped.filter(w => w.needsReview || (w.lapses && w.lapses > 0));
@@ -3493,7 +3752,7 @@ Input words: ${JSON.stringify(list)}`;
                 pool = [...gameMistakes];
                 ankiQueue = pool; // Show ALL active mistakes without 20-card cap
             } else {
-                pool = [...gameMistakes, ...dueCards, ...newCards];
+                pool = [...gameMistakes.filter(w => !(w.freq === 'low' && w.nextReview > now)), ...dueCards, ...newCards];
                 if (pool.length === 0 && forceNew) pool = [...scoped].sort(() => Math.random() - 0.5);
                 ankiQueue = pool.slice(0, limit);
             }
@@ -3601,11 +3860,15 @@ Input words: ${JSON.stringify(list)}`;
             }
 
             const mistakeBadge = document.getElementById('anki-front-mistake-badge');
-            mistakeBadge.classList.toggle('hidden', !card.needsReview);
+            {
+                const mc = ankiMistakeCount(card);
+                mistakeBadge.textContent = `🔥 غلطت فيها ${mc} ${mc === 1 ? 'مرة' : 'مرات'}`;
+                mistakeBadge.classList.toggle('hidden', !(card.needsReview || mc > 0));
+            }
             document.getElementById('anki-front-status').innerHTML = card.needsReview ? '' : getStatusBadgeHTML(card);
 
             document.getElementById('anki-front-visual').innerHTML = card.imageUrl
-                ? `<img src="${card.imageUrl}" onerror="handleImgError(this, '${card.id}')" class="w-24 h-24 rounded-2xl object-cover border border-slate-700 shadow-lg" />`
+                ? `<img src="${card.imageUrl}" onerror="handleImgError(this, '${card.id}')" class="w-28 h-28 rounded-2xl object-cover border border-slate-700 shadow-lg" />`
                 : `<div class="w-16 h-16 rounded-2xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-2xl font-black text-indigo-300 font-en">${(card.en[0] || 'A').toUpperCase()}</div>`;
             document.getElementById('anki-front-word').textContent = card.en;
 
@@ -3633,7 +3896,18 @@ Input words: ${JSON.stringify(list)}`;
                 exBox.classList.add('hidden');
             }
 
+            {
+                const expEl = document.getElementById('anki-back-explain');
+                if (expEl) {
+                    const parts = [];
+                    if (card.defEn) parts.push(`<span dir="ltr" class="font-en block text-left text-indigo-200">${lexiEsc(card.defEn)}</span>`);
+                    if (card.explainAr) parts.push(`<span>${lexiEsc(card.explainAr)}</span>`);
+                    expEl.innerHTML = parts.join('');
+                    expEl.classList.toggle('hidden', parts.length === 0);
+                }
+            }
             const imgBox = document.getElementById('anki-back-img-container');
+            if (!card.imageUrl && !loadingImgWords.has(card.id)) setTimeout(() => enqueueWordImage(card.id, false, true), 0);
             if (loadingImgWords.has(card.id)) {
                 imgBox.innerHTML = `<div class="w-full h-full shimmer-bg flex flex-col items-center justify-center gap-2"><i data-lucide="loader-2" class="w-6 h-6 text-cyan-400 animate-spin"></i><span class="text-[11px] text-cyan-300 font-bold">جاري التوليد...</span></div>`;
             } else if (card.imageUrl) {
@@ -3662,7 +3936,7 @@ Input words: ${JSON.stringify(list)}`;
             }
         }
 
-        function flipAnkiCard() { if (ankiQueue.length === 0) return; ankiIsFlipped = !ankiIsFlipped; SFX.flip(); renderAnkiCard(); }
+        function flipAnkiCard() { if (ankiQueue.length === 0) return; ankiIsFlipped = !ankiIsFlipped; SFX.flip(); renderAnkiCard(); if (ankiIsFlipped) { const c = getCurrentAnkiCard(); if (c && typeof lexiSpeakAnkiReveal === 'function') lexiSpeakAnkiReveal(c); } }
         function ankiSpeakCurrent(rate = 1.0) { const c = getCurrentAnkiCard(); if (c) speakEnglish(c.en, rate); }
         function speakAnkiExample() { const c = getCurrentAnkiCard(); if (c && c.exEn) speakEnglish(c.exEn, 0.95); }
 
@@ -3695,6 +3969,12 @@ Input words: ${JSON.stringify(list)}`;
                 const xpGain = rating === 3 ? 15 : rating === 2 ? 10 : 7;
                 ankiSessionXP += xpGain;
                 addXP(xpGain);
+                // كلمة "تتكرر كتير": تظهر مرة تانية في نفس الجلسة بعد كام بطاقة
+                if (card.freq === 'high' && rating < 3 && !ankiHighRepeat.has(card.id)) {
+                    ankiHighRepeat.add(card.id);
+                    ankiDoneCount--; ankiTotalInSession++;
+                    ankiQueue.splice(Math.min(ankiQueue.length, ankiIndex + 6), 0, card);
+                }
             }
 
             if (ankiIndex >= ankiQueue.length) ankiIndex = Math.max(0, ankiQueue.length - 1);
@@ -3900,6 +4180,7 @@ Input words: ${JSON.stringify(list)}`;
         }
 
         async function renderStageCompletionScreen(scoreText, xpEarned, mistakesInRun = []) {
+            if (window.__cwSession && typeof cwRenderCompletion === 'function') return cwRenderCompletion(scoreText, xpEarned, mistakesInRun);
             const deckId = document.getElementById('game-deck-select').value;
             const deckWords = getGameDeckWords();
             const stageSize = getStageSize();
@@ -9431,5 +9712,904 @@ window.addEventListener('DOMContentLoaded', () => {
 })();
 </script>
 <!-- ========== نهاية وحدة نظام الـ 60 كلمة ========== -->
+
+<!-- ===== Anki Manager Modal ===== -->
+<div id="anki-mgr-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/85 backdrop-blur-md p-3" onclick="ankiMgrClose()">
+    <div onclick="event.stopPropagation()" class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-3xl max-h-[92vh] flex flex-col shadow-2xl animate-pop">
+        <div class="flex items-center justify-between gap-3 p-4 border-b border-slate-800">
+            <div>
+                <h3 class="text-base font-extrabold text-white">🛠️ إدارة قائمة أنكي</h3>
+                <p id="mgr-summary" class="text-[11px] text-slate-400"></p>
+            </div>
+            <button type="button" onclick="ankiMgrClose()" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-lg font-bold">×</button>
+        </div>
+        <div class="p-4 space-y-3 overflow-y-auto">
+            <div id="mgr-top" class="space-y-1.5"></div>
+            <div class="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                <button type="button" id="mgr-tab-active" onclick="ankiMgrTab('active')" class="px-3 py-1.5 rounded-xl border"></button>
+                <button type="button" id="mgr-tab-all" onclick="ankiMgrTab('all')" class="px-3 py-1.5 rounded-xl border"></button>
+                <button type="button" id="mgr-tab-off" onclick="ankiMgrTab('off')" class="px-3 py-1.5 rounded-xl border"></button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <select id="mgr-deck" onchange="ankiMgrRender()" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white outline-none"></select>
+                <input id="mgr-search" type="text" autocomplete="off" oninput="ankiMgrRender()" placeholder="ابحث..." class="flex-1 min-w-[120px] bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white outline-none" />
+                <select id="mgr-sort" onchange="ankiMgrRender()" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white outline-none">
+                    <option value="count">الأكثر غلطًا</option>
+                    <option value="recent">آخر غلطة</option>
+                    <option value="alpha">أبجدي</option>
+                </select>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold p-2 rounded-2xl bg-slate-950/70 border border-slate-800">
+                <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer"><input type="checkbox" id="mgr-all" onchange="ankiMgrToggleAll(this.checked)" class="accent-emerald-500 w-4 h-4"> تحديد الكل</label>
+                <span id="mgr-sel-count" class="text-emerald-300 font-en px-1">0</span>
+                <span class="text-slate-500">|</span>
+                <button type="button" onclick="ankiMgrBulkFreq('high')" class="px-2.5 py-1.5 rounded-lg border border-rose-500/40 text-rose-300 bg-rose-500/10 hover:bg-rose-500/25">🔥 كتير</button>
+                <button type="button" onclick="ankiMgrBulkFreq('normal')" class="px-2.5 py-1.5 rounded-lg border border-slate-600 text-slate-200 bg-slate-800/60 hover:bg-slate-700">⚖️ عادي</button>
+                <button type="button" onclick="ankiMgrBulkFreq('low')" class="px-2.5 py-1.5 rounded-lg border border-cyan-500/40 text-cyan-300 bg-cyan-500/10 hover:bg-cyan-500/25">🐢 قليل</button>
+                <button type="button" onclick="ankiMgrBulkClear()" class="px-2.5 py-1.5 rounded-lg border border-amber-500/40 text-amber-300 bg-amber-500/10 hover:bg-amber-500/25">✅ شيل من الأخطاء</button>
+                <button type="button" onclick="ankiMgrBulkOff(true)" class="px-2.5 py-1.5 rounded-lg border border-slate-600 text-slate-300 bg-slate-800/60 hover:bg-slate-700">🚫 استبعاد</button>
+                <button type="button" onclick="ankiMgrBulkOff(false)" class="px-2.5 py-1.5 rounded-lg border border-emerald-500/40 text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/25">↩️ إرجاع</button>
+                <button type="button" onclick="ankiMgrBulkDelete()" class="px-2.5 py-1.5 rounded-lg border border-rose-500/50 text-rose-300 bg-rose-500/10 hover:bg-rose-600 hover:text-white">🗑️ حذف نهائي</button>
+            </div>
+            <div id="mgr-list" class="space-y-1.5"></div>
+        </div>
+    </div>
+</div>
+<script>
+/* ============================================================================
+   LexiVision add-on v2
+   1) إدارة قائمة أنكي (عدّاد الأخطاء + تكرار كتير/قليل + مسح/استبعاد)
+   2) صوت Gemini الطبيعي (اختياري) + اختيار اللهجة
+   3) اختار كلماتك + تدريب بالصور (Gemini) + امتحان مخصص
+   ============================================================================ */
+(function () {
+    'use strict';
+    const $ = id => document.getElementById(id);
+    const esc = t => lexiEsc(t);
+    const LS = {
+        get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+        set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+    };
+
+    function ago(ts) {
+        if (!ts) return '—';
+        const diff = Date.now() - ts;
+        const h = Math.floor(diff / 3600000);
+        if (h < 1) return 'من شوية';
+        if (h < 24) return `من ${h} ساعة`;
+        const d = Math.floor(h / 24);
+        if (d === 1) return 'امبارح';
+        return `من ${d} يوم`;
+    }
+    function dmy(ts) { const d = new Date(ts); return `${d.getDate()}/${d.getMonth() + 1}`; }
+    function timesLabel(n) { return n === 1 ? 'مرة' : (n === 2 ? 'مرتين' : `${n} مرات`); }
+
+    /* ======================================================================
+       1) صوت Gemini الطبيعي + نطق المعنى في أنكي
+       ====================================================================== */
+    const ttsCache = new Map();
+    let ttsAudio = null;
+
+    function pcmToWav(b64, rate) {
+        const bin = atob(b64);
+        const len = bin.length;
+        const buf = new ArrayBuffer(44 + len);
+        const v = new DataView(buf);
+        const wr = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+        wr(0, 'RIFF'); v.setUint32(4, 36 + len, true); wr(8, 'WAVE'); wr(12, 'fmt ');
+        v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+        v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+        wr(36, 'data'); v.setUint32(40, len, true);
+        const u8 = new Uint8Array(buf, 44);
+        for (let i = 0; i < len; i++) u8[i] = bin.charCodeAt(i);
+        return new Blob([buf], { type: 'audio/wav' });
+    }
+
+    window.lexiGeminiSpeak = async function (text, rate) {
+        const key = getGeminiApiKey();
+        if (!key || !text) return false;
+        if (Date.now() < (window.__lexiTtsCooldown || 0)) return false;
+        const accent = lexiGetAccent();
+        const slow = (rate || 1) < 0.85;
+        const ck = `${accent}|${slow}|${text}`;
+        let url = ttsCache.get(ck);
+        if (!url) {
+            const accTxt = accent === 'en-GB' ? 'a clear British (Received Pronunciation) accent' : 'a clear General American accent';
+            const prompt = `Say ${slow ? 'slowly and clearly' : 'naturally'} in ${accTxt}: ${text}`;
+            try {
+                const res = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(key)}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }],
+                        generationConfig: {
+                            responseModalities: ['AUDIO'],
+                            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } }
+                        }
+                    })
+                }, 30000);
+                if (res.status === 429) { window.__lexiTtsCooldown = Date.now() + 60000; return false; }
+                if (!res.ok) { if (res.status >= 400 && res.status < 500) window.__lexiTtsCooldown = Date.now() + 5 * 60000; return false; }
+                const d = await res.json();
+                const parts = (d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || [];
+                const part = parts.find(x => x.inlineData || x.inline_data);
+                if (!part) return false;
+                const inl = part.inlineData || part.inline_data;
+                const mime = inl.mimeType || inl.mime_type || '';
+                const m = /rate=(\d+)/.exec(mime);
+                url = URL.createObjectURL(pcmToWav(inl.data, m ? parseInt(m[1], 10) : 24000));
+                ttsCache.set(ck, url);
+            } catch (e) { return false; }
+        }
+        try {
+            if (ttsAudio) { ttsAudio.pause(); }
+            ttsAudio = new Audio(url);
+            await ttsAudio.play();
+            return true;
+        } catch (e) { return false; }
+    };
+
+    window.lexiSpeakAnkiReveal = function (card) {
+        const cb = $('anki-speak-meaning');
+        if (!cb || !cb.checked || !card) return;
+        if (!('speechSynthesis' in window)) return;
+        try {
+            const useGem = LS.get('lexi_tts_gemini', '0') === '1' && getGeminiApiKey();
+            const arText = (card.ar || '').split('/')[0].trim();
+            const speakAr = () => {
+                if (!arText) return;
+                const u2 = new SpeechSynthesisUtterance(arText);
+                u2.lang = 'ar-SA';
+                const av = (window.speechSynthesis.getVoices() || []).find(x => (x.lang || '').toLowerCase().startsWith('ar'));
+                if (av) u2.voice = av;
+                window.speechSynthesis.speak(u2);
+            };
+            if (useGem) {
+                speakEnglish(card.en, 0.95);
+                setTimeout(speakAr, 1800);
+                return;
+            }
+            window.speechSynthesis.cancel();
+            const accent = lexiGetAccent();
+            const u1 = new SpeechSynthesisUtterance(card.en);
+            u1.lang = accent; u1.rate = 0.95;
+            const v = lexiPickVoice(accent);
+            if (v) u1.voice = v;
+            window.speechSynthesis.speak(u1);
+            speakAr();
+        } catch (e) { /* ignore */ }
+    };
+
+    /* ======================================================================
+       2) أدوات البطاقة داخل أنكي
+       ====================================================================== */
+    function ankiRemoveCurrentFromQueue() {
+        if (!ankiQueue.length) return;
+        ankiQueue.splice(ankiIndex, 1);
+        if (ankiTotalInSession > 0) ankiTotalInSession = Math.max(0, ankiTotalInSession - 1);
+        if (ankiIndex >= ankiQueue.length) ankiIndex = Math.max(0, ankiQueue.length - 1);
+        ankiIsFlipped = false;
+        renderAnkiCard();
+    }
+
+    window.ankiCardToolsSync = function () {
+        const c = (typeof getCurrentAnkiCard === 'function') ? getCurrentAnkiCard() : null;
+        document.querySelectorAll('#anki-card-tools [data-f]').forEach(b => {
+            const on = c && (c.freq || 'normal') === b.dataset.f;
+            b.classList.toggle('ring-2', !!on);
+            b.classList.toggle('ring-white/60', !!on);
+        });
+    };
+
+    window.ankiCardSetFreq = async function (f) {
+        const c = getCurrentAnkiCard();
+        if (!c) return;
+        c.freq = f;
+        await dbPut('words', c);
+        ankiCardToolsSync();
+        showToast(f === 'high' ? `[${c.en}] هتتكرر كتير 🔥` : f === 'low' ? `[${c.en}] هتتكرر قليل 🐢` : `[${c.en}] تكرار عادي`, 'info');
+    };
+
+    window.ankiCardClearMistake = async function () {
+        const c = getCurrentAnkiCard();
+        if (!c) return;
+        c.needsReview = false; c.lapses = 0; c.gameMistakes = 0; c.mistakeLog = []; c.lastMistakeAt = 0;
+        await dbPut('words', c);
+        refreshGlobalStats();
+        showToast(`تم شيل [${c.en}] من قائمة الأخطاء ✅`, 'success');
+        ankiRemoveCurrentFromQueue();
+    };
+
+    window.ankiCardExclude = async function () {
+        const c = getCurrentAnkiCard();
+        if (!c) return;
+        c.ankiOff = true; c.needsReview = false;
+        await dbPut('words', c);
+        refreshGlobalStats();
+        showToast(`تم استبعاد [${c.en}] من أنكي (تقدر ترجعها من "إدارة قائمة أنكي")`, 'info');
+        ankiRemoveCurrentFromQueue();
+    };
+
+    const _rac = renderAnkiCard;
+    renderAnkiCard = function () {
+        const p = _rac.apply(this, arguments);
+        try { ankiCardToolsSync(); } catch (e) {}
+        return p;
+    };
+
+    /* ======================================================================
+       3) نافذة إدارة قائمة أنكي
+       ====================================================================== */
+    const mgr = { tab: 'active', sel: new Set() };
+
+    function mgrScope() {
+        const deck = ($('mgr-deck') || {}).value || 'ALL';
+        return allWords.filter(w => deck === 'ALL' || w.deckId === deck);
+    }
+    function mgrList() {
+        const q = (($('mgr-search') || {}).value || '').trim().toLowerCase();
+        const sort = ($('mgr-sort') || {}).value || 'count';
+        let list = mgrScope().filter(w => {
+            if (mgr.tab === 'off') return w.ankiOff;
+            if (w.ankiOff) return false;
+            if (mgr.tab === 'active') return w.needsReview;
+            return ankiMistakeCount(w) > 0 || w.needsReview;
+        });
+        if (q) list = list.filter(w => w.en.toLowerCase().includes(q) || (w.ar || '').includes(q));
+        if (sort === 'count') list.sort((a, b) => ankiMistakeCount(b) - ankiMistakeCount(a) || (b.lastMistakeAt || 0) - (a.lastMistakeAt || 0));
+        else if (sort === 'recent') list.sort((a, b) => (b.lastMistakeAt || 0) - (a.lastMistakeAt || 0));
+        else list.sort((a, b) => a.en.localeCompare(b.en));
+        return list;
+    }
+
+    window.ankiMgrOpen = function () {
+        const deckSel = $('mgr-deck');
+        const src = $('anki-deck-select');
+        if (deckSel && src) {
+            deckSel.innerHTML = src.innerHTML;
+            deckSel.value = src.value;
+        }
+        mgr.sel.clear();
+        const m = $('anki-mgr-modal');
+        m.classList.remove('hidden'); m.classList.add('flex');
+        ankiMgrRender();
+    };
+    window.ankiMgrClose = function () {
+        const m = $('anki-mgr-modal');
+        m.classList.add('hidden'); m.classList.remove('flex');
+        if (activeTab === 'anki') initAnkiSession();
+    };
+    window.ankiMgrTab = function (t) { mgr.tab = t; mgr.sel.clear(); ankiMgrRender(); };
+
+    window.ankiMgrRender = function () {
+        const scope = mgrScope();
+        const activeN = scope.filter(w => !w.ankiOff && w.needsReview).length;
+        const allN = scope.filter(w => !w.ankiOff && (ankiMistakeCount(w) > 0 || w.needsReview)).length;
+        const offN = scope.filter(w => w.ankiOff).length;
+        const tabs = [['active', `🔥 الأخطاء الحالية (${activeN})`], ['all', `📚 كل اللي غلطت فيه (${allN})`], ['off', `🚫 المستبعدة (${offN})`]];
+        tabs.forEach(([k, label]) => {
+            const b = $('mgr-tab-' + k);
+            b.textContent = label;
+            b.className = 'px-3 py-1.5 rounded-xl border ' + (mgr.tab === k ? 'bg-indigo-600 border-indigo-400 text-white' : 'bg-slate-950 border-slate-700 text-slate-300 hover:bg-slate-800');
+        });
+        $('mgr-summary').textContent = `إجمالي مرات الغلط المسجلة: ${scope.reduce((a, w) => a + ankiMistakeCount(w), 0)}`;
+
+        const top = scope.filter(w => !w.ankiOff && ankiMistakeCount(w) >= 2).sort((a, b) => ankiMistakeCount(b) - ankiMistakeCount(a)).slice(0, 8);
+        $('mgr-top').innerHTML = top.length ? `
+            <div class="text-[11px] font-extrabold text-rose-300">⚠️ أكتر كلمات بتغلط فيها:</div>
+            <div class="flex flex-wrap gap-1.5" dir="ltr">${top.map(w => `<span class="px-2.5 py-1 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs font-bold text-white font-en">${esc(w.en)} <span class="text-rose-300">×${ankiMistakeCount(w)}</span></span>`).join('')}</div>`
+            : '<div class="text-[11px] text-slate-500">لسه مفيش كلمة غلطت فيها أكتر من مرة.</div>';
+
+        const list = mgrList();
+        const box = $('mgr-list');
+        if (!list.length) {
+            box.innerHTML = '<div class="text-center text-xs text-slate-400 py-8">مفيش كلمات هنا 🎉</div>';
+        } else {
+            box.innerHTML = list.slice(0, 300).map(w => {
+                const n = ankiMistakeCount(w);
+                const days = (w.mistakeLog || []).slice(-4).map(dmy).join(' • ');
+                const f = w.freq || 'normal';
+                return `
+                <div class="flex flex-wrap items-center gap-2 p-2.5 rounded-2xl bg-slate-950/70 border ${n >= 3 ? 'border-rose-500/50' : 'border-slate-800'}">
+                    <input type="checkbox" ${mgr.sel.has(w.id) ? 'checked' : ''} onchange="ankiMgrToggle('${w.id}', this.checked)" class="accent-emerald-500 w-4 h-4 shrink-0">
+                    <div class="flex-1 min-w-[130px]">
+                        <div class="flex items-center gap-1.5" dir="ltr">
+                            <span class="font-en font-black text-white text-sm">${esc(w.en)}</span>
+                            <button type="button" onclick="speakEnglish('${esc(w.en).replace(/'/g, '')}',1)" class="text-xs px-1.5 py-0.5 rounded-md bg-slate-800 hover:bg-indigo-600">🔊</button>
+                        </div>
+                        <div class="text-xs text-emerald-300">${esc(w.ar || 'بدون ترجمة')}</div>
+                    </div>
+                    <div class="text-center min-w-[90px]">
+                        <span class="inline-block px-2 py-0.5 rounded-lg text-[11px] font-extrabold ${n >= 3 ? 'bg-rose-600 text-white' : n >= 2 ? 'bg-rose-500/25 text-rose-200' : 'bg-slate-800 text-slate-300'}">غلطت ${timesLabel(n)}</span>
+                        <div class="text-[10px] text-slate-500 mt-0.5">${n ? `آخرها: ${ago(w.lastMistakeAt)}` : ''}${days ? `<br><span class="font-en">${days}</span>` : ''}</div>
+                    </div>
+                    <select onchange="ankiMgrSetFreq('${w.id}', this.value)" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] font-bold text-white outline-none">
+                        <option value="high" ${f === 'high' ? 'selected' : ''}>🔥 كتير</option>
+                        <option value="normal" ${f === 'normal' ? 'selected' : ''}>⚖️ عادي</option>
+                        <option value="low" ${f === 'low' ? 'selected' : ''}>🐢 قليل</option>
+                    </select>
+                    <div class="flex items-center gap-1">
+                        ${w.ankiOff
+                            ? `<button type="button" onclick="ankiMgrOne('${w.id}','on')" class="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-500/15 border border-emerald-500/40 text-emerald-300">↩️ إرجاع</button>`
+                            : `<button type="button" title="شيلها من الأخطاء" onclick="ankiMgrOne('${w.id}','clear')" class="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-amber-500/15 border border-amber-500/40 text-amber-300">✅</button>
+                               <button type="button" title="استبعد من أنكي" onclick="ankiMgrOne('${w.id}','off')" class="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 border border-slate-600 text-slate-300">🚫</button>`}
+                        <button type="button" title="حذف الكلمة نهائيًا" onclick="ankiMgrOne('${w.id}','del')" class="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-rose-500/15 border border-rose-500/40 text-rose-300">🗑️</button>
+                    </div>
+                </div>`;
+            }).join('') + (list.length > 300 ? `<div class="text-center text-[11px] text-slate-500 py-2">عرض أول 300 من ${list.length} — استخدم البحث</div>` : '');
+        }
+        $('mgr-sel-count').textContent = mgr.sel.size;
+        const all = $('mgr-all'); if (all) all.checked = false;
+    };
+
+    window.ankiMgrToggle = function (id, on) { if (on) mgr.sel.add(id); else mgr.sel.delete(id); $('mgr-sel-count').textContent = mgr.sel.size; };
+    window.ankiMgrToggleAll = function (on) {
+        mgr.sel.clear();
+        if (on) mgrList().slice(0, 300).forEach(w => mgr.sel.add(w.id));
+        ankiMgrRender();
+        const all = $('mgr-all'); if (all) all.checked = on;
+    };
+
+    async function mgrApply(words, fn, msg) {
+        if (!words.length) { showToast('اختار كلمات الأول', 'error'); return; }
+        words.forEach(fn);
+        await dbPutBatch('words', words);
+        refreshGlobalStats();
+        mgr.sel.clear();
+        ankiMgrRender();
+        if (msg) showToast(msg.replace('{n}', words.length), 'success');
+    }
+    const selWords = () => allWords.filter(w => mgr.sel.has(w.id));
+    const clearFn = w => { w.needsReview = false; w.lapses = 0; w.gameMistakes = 0; w.mistakeLog = []; w.lastMistakeAt = 0; };
+
+    window.ankiMgrSetFreq = async function (id, f) {
+        const w = allWords.find(x => x.id === id); if (!w) return;
+        w.freq = f; await dbPut('words', w);
+        showToast(`[${w.en}] ${f === 'high' ? 'هتتكرر كتير 🔥' : f === 'low' ? 'هتتكرر قليل 🐢' : 'تكرار عادي'}`, 'info');
+    };
+    window.ankiMgrBulkFreq = f => mgrApply(selWords(), w => { w.freq = f; }, 'تم تغيير التكرار لـ {n} كلمة');
+    window.ankiMgrBulkClear = () => mgrApply(selWords(), clearFn, 'تم شيل {n} كلمة من الأخطاء ✅');
+    window.ankiMgrBulkOff = on => mgrApply(selWords(), w => { w.ankiOff = on; if (on) w.needsReview = false; }, on ? 'تم استبعاد {n} كلمة من أنكي' : 'تم إرجاع {n} كلمة لأنكي');
+    window.ankiMgrBulkDelete = async function () {
+        const ws = selWords();
+        if (!ws.length) { showToast('اختار كلمات الأول', 'error'); return; }
+        if (!confirm(`هتحذف ${ws.length} كلمة نهائيًا من التطبيق. متأكد؟`)) return;
+        await mgrDelete(ws);
+    };
+    async function mgrDelete(ws) {
+        for (const w of ws) await dbDelete('words', w.id);
+        const ids = new Set(ws.map(w => w.id));
+        allWords = allWords.filter(w => !ids.has(w.id));
+        ids.forEach(id => cwSel.delete(id));
+        cwSave();
+        mgr.sel.clear();
+        refreshGlobalStats();
+        try { syncAllDeckDropdowns(); } catch (e) {}
+        ankiMgrRender();
+        showToast(`تم حذف ${ws.length} كلمة`, 'success');
+    }
+    window.ankiMgrOne = async function (id, act) {
+        const w = allWords.find(x => x.id === id); if (!w) return;
+        if (act === 'clear') await mgrApply([w], clearFn, `تم شيل [${w.en}] من الأخطاء ✅`);
+        else if (act === 'off') await mgrApply([w], x => { x.ankiOff = true; x.needsReview = false; }, `تم استبعاد [${w.en}] من أنكي`);
+        else if (act === 'on') await mgrApply([w], x => { x.ankiOff = false; }, `تم إرجاع [${w.en}] لأنكي`);
+        else if (act === 'del') { if (confirm(`حذف الكلمة "${w.en}" نهائيًا من التطبيق؟`)) await mgrDelete([w]); }
+    };
+
+    /* ======================================================================
+       4) اختار كلماتك + تدريب بالصور
+       ====================================================================== */
+    const CW_KEY = 'lexi_cw_selected';
+    window.cwSel = new Set();
+    try { JSON.parse(LS.get(CW_KEY, '[]')).forEach(id => cwSel.add(id)); } catch (e) {}
+    let cwShown = 150;
+    window.cwSave = function () { LS.set(CW_KEY, JSON.stringify([...cwSel])); };
+
+    window.cwSaveSettings = function () {
+        const acc = $('cw-accent'); if (acc) LS.set('lexi_accent', acc.value);
+        const g = $('cw-gemvoice'); if (g) LS.set('lexi_tts_gemini', g.checked ? '1' : '0');
+        const a = $('cw-autospeak'); if (a) LS.set('lexi_cw_autospeak', a.checked ? '1' : '0');
+        const r = $('cw-renew'); if (r) LS.set('lexi_cw_renew', r.checked ? '1' : '0');
+    };
+    function cwLoadSettings() {
+        if ($('cw-accent')) $('cw-accent').value = lexiGetAccent();
+        if ($('cw-gemvoice')) $('cw-gemvoice').checked = LS.get('lexi_tts_gemini', '0') === '1';
+        if ($('cw-autospeak')) $('cw-autospeak').checked = LS.get('lexi_cw_autospeak', '1') === '1';
+        if ($('cw-renew')) $('cw-renew').checked = LS.get('lexi_cw_renew', '0') === '1';
+    }
+
+    window.cwInit = function () {
+        if (!$('cw-section')) return;
+        cwSyncDecks();
+        cwLoadSettings();
+        cwRenderList();
+    };
+    function cwSyncDecks() {
+        const el = $('cw-deck-select'); if (!el) return;
+        const prev = el.value;
+        const cnt = new Map();
+        allWords.forEach(w => cnt.set(w.deckId, (cnt.get(w.deckId) || 0) + 1));
+        el.innerHTML = `<option value="ALL">كل القوائم (${allWords.length})</option>` + allDecks.map(d => `<option value="${esc(d.id)}">${esc(d.name)} (${cnt.get(d.id) || 0})</option>`).join('');
+        const gd = $('game-deck-select');
+        if (prev && [...el.options].some(o => o.value === prev)) el.value = prev;
+        else if (gd && [...el.options].some(o => o.value === gd.value)) el.value = gd.value;
+    }
+
+    function cwVisible() {
+        const deck = ($('cw-deck-select') || {}).value || 'ALL';
+        const q = (($('cw-search') || {}).value || '').trim().toLowerCase();
+        const f = ($('cw-filter') || {}).value || 'all';
+        return allWords.filter(w => {
+            if (deck !== 'ALL' && w.deckId !== deck) return false;
+            if (f === 'mistakes' && !(ankiMistakeCount(w) > 0 || w.needsReview)) return false;
+            if (q && !(w.en.toLowerCase().includes(q) || (w.ar || '').includes(q))) return false;
+            return true;
+        });
+    }
+    function cwUpdateCount() { const c = $('cw-count'); if (c) c.textContent = `اخترت ${cwSel.size} كلمة`; }
+
+    window.cwRenderList = function () {
+        const box = $('cw-list'); if (!box) return;
+        const list = cwVisible();
+        box.innerHTML = list.slice(0, cwShown).map(w => {
+            const n = ankiMistakeCount(w);
+            return `<label class="flex items-center gap-2 px-2.5 py-2 rounded-xl border cursor-pointer transition ${cwSel.has(w.id) ? 'bg-emerald-500/15 border-emerald-500/50' : 'bg-slate-900/70 border-slate-800 hover:border-slate-600'}">
+                <input type="checkbox" ${cwSel.has(w.id) ? 'checked' : ''} onchange="cwToggle('${w.id}', this.checked)" class="accent-emerald-500 w-4 h-4 shrink-0">
+                <span class="font-en font-bold text-white text-xs" dir="ltr">${esc(w.en)}</span>
+                <span class="text-[11px] text-slate-400 truncate flex-1">${esc((w.ar || '').split('/')[0])}</span>
+                ${n ? `<span class="px-1.5 py-0.5 rounded-md bg-rose-500/20 text-rose-300 text-[10px] font-extrabold">🔥${n}</span>` : ''}
+            </label>`;
+        }).join('') + (list.length > cwShown ? `<button type="button" onclick="cwShown_more()" class="col-span-full py-2 text-xs font-bold text-indigo-300 hover:text-white">عرض المزيد (${list.length - cwShown} كلمة)</button>` : '') +
+            (list.length === 0 ? '<div class="col-span-full text-center text-xs text-slate-500 py-6">مفيش كلمات مطابقة</div>' : '');
+        cwUpdateCount();
+    };
+    window.cwShown_more = function () { cwShown += 150; cwRenderList(); };
+    window.cwToggle = function (id, on) {
+        if (on) cwSel.add(id); else cwSel.delete(id);
+        cwSave(); cwUpdateCount();
+        // تحديث لون الصف بدون إعادة رسم القائمة كلها
+        const cb = document.querySelector(`#cw-list input[onchange*="'${id}'"]`);
+        if (cb && cb.parentElement) {
+            cb.parentElement.className = `flex items-center gap-2 px-2.5 py-2 rounded-xl border cursor-pointer transition ${on ? 'bg-emerald-500/15 border-emerald-500/50' : 'bg-slate-900/70 border-slate-800 hover:border-slate-600'}`;
+        }
+    };
+    function cwN() { return Math.max(1, Math.min(500, parseInt(($('cw-n') || {}).value, 10) || 40)); }
+    window.cwPickFirst = function () { cwSel = new Set(cwVisible().slice(0, cwN()).map(w => w.id)); cwSave(); cwRenderList(); };
+    window.cwPickRandom = function () { cwSel = new Set([...cwVisible()].sort(() => Math.random() - 0.5).slice(0, cwN()).map(w => w.id)); cwSave(); cwRenderList(); };
+    window.cwPickVisible = function () { cwVisible().forEach(w => cwSel.add(w.id)); cwSave(); cwRenderList(); };
+    window.cwClearSel = function () { cwSel = new Set(); cwSave(); cwRenderList(); };
+    function cwSelectedWords() { return allWords.filter(w => cwSel.has(w.id)); }
+
+    /* ---------- Gemini: شرح + جملة مركبة + وصف الصورة ---------- */
+    const cwEnrichP = new Map();
+    function cwNeedsEnrich(w) { return !(w.ar && w.cxEn && w.explainAr); }
+
+    async function cwEnrichChunk(chunk) {
+        if (!getGeminiApiKey()) return;
+        const prompt = `You are an expert English teacher for Arabic-speaking learners (PTE / IELTS level).
+For EACH item below return an object with these keys:
+"word": the exact input word,
+"ar": natural Arabic meaning (1-2 senses separated by " / ") that matches the given part of speech if provided,
+"pos": Arabic part of speech (فعل / اسم / صفة / ظرف / حرف جر / أداة ربط / مصطلح),
+"defEn": a simple English definition (max 14 words, easy vocabulary),
+"explainAr": a short friendly Arabic explanation (1-2 sentences) of the meaning, with a quick tip to remember it,
+"cxEn": ONE natural COMPLEX sentence (with a subordinate, relative or conditional clause; 16-24 words) that contains the word EXACTLY as written (same spelling) in a context that makes its meaning obvious,
+"cxAr": a natural Arabic translation of cxEn,
+"visualPrompt": a concrete realistic scene (12-20 words) that unmistakably shows the meaning of the word, with no text or letters in the scene.
+Return ONLY a valid JSON array. Items: ${JSON.stringify(chunk.map(w => ({ word: w.en, pos: w.pos || '', ar: w.ar || '' })))}`;
+        const r = await lexiCallGemini({ prompt, jsonMode: true, temperature: 0.3, timeoutMs: 45000 });
+        if (!r.ok || !r.json) return;
+        const arr = Array.isArray(r.json) ? r.json : (r.json.words || r.json.items || Object.values(r.json).find(Array.isArray) || []);
+        const map = new Map();
+        arr.forEach(it => { if (it && it.word) map.set(String(it.word).trim().toLowerCase(), it); });
+        const upd = [];
+        chunk.forEach(w => {
+            const it = map.get(w.en.trim().toLowerCase());
+            if (!it) return;
+            if (!w.ar && it.ar) { w.ar = String(it.ar).trim(); w.arabic = w.ar; }
+            if (!w.pos && it.pos) w.pos = String(it.pos).trim();
+            if (it.defEn) w.defEn = String(it.defEn).trim();
+            if (it.explainAr) w.explainAr = String(it.explainAr).trim();
+            if (it.cxEn) w.cxEn = String(it.cxEn).trim();
+            if (it.cxAr) w.cxAr = String(it.cxAr).trim();
+            if (!w.visualPrompt && it.visualPrompt) w.visualPrompt = String(it.visualPrompt).trim();
+            upd.push(w);
+        });
+        if (upd.length) await dbPutBatch('words', upd);
+    }
+
+    function cwEnrich(words) {
+        const need = words.filter(w => cwNeedsEnrich(w) && !cwEnrichP.has(w.id));
+        const chunks = [];
+        for (let i = 0; i < need.length; i += 6) chunks.push(need.slice(i, i + 6));
+        chunks.forEach(ch => {
+            const p = (async () => {
+                // ترجمة الناقص الأول (سريعة) ثم الشرح والجملة
+                const untr = ch.filter(w => !w.ar || !w.ar.trim());
+                if (untr.length) { try { await translateWordsSequentially(untr); } catch (e) {} }
+                try { await cwEnrichChunk(ch); } catch (e) {}
+            })();
+            ch.forEach(w => cwEnrichP.set(w.id, p));
+            p.then(() => ch.forEach(w => cwEnrichP.delete(w.id)));
+        });
+        return Promise.all(words.map(w => cwEnrichP.get(w.id)).filter(Boolean));
+    }
+
+    /* ---------- الصور ---------- */
+    const cwImgPending = new Set();
+    const cwRenewed = new Set();
+    function cwImgInner(w) {
+        if (cwImgPending.has(w.id)) return '<div class="w-full h-full shimmer-bg flex flex-col items-center justify-center gap-1 text-cyan-300 text-xs font-bold"><span class="text-2xl">🎨</span><span>جاري توليد الصورة...</span></div>';
+        if (w.imageUrl) return `<img src="${w.imageUrl}" alt="${esc(w.en)}" onerror="handleImgError(this,'${w.id}')" class="w-full h-full object-cover" />`;
+        return `<button type="button" onclick="cwRegenImage('${w.id}')" class="w-full h-full flex flex-col items-center justify-center text-cyan-300 text-xs font-bold hover:bg-slate-800/70"><span class="text-2xl">🎨</span><span>توليد صورة</span></button>`;
+    }
+    function cwImgUpdate(w) {
+        document.querySelectorAll(`[data-cw-img="${w.id}"]`).forEach(el => { el.innerHTML = cwImgInner(w); });
+        if (activeTab === 'dictionary' && typeof renderDictPage === 'function') { /* لا شيء */ }
+    }
+    function cwImgBox(w, cls) {
+        return `<div data-cw-img="${w.id}" class="${cls} rounded-3xl overflow-hidden bg-slate-950 border-2 border-slate-700 shadow-xl flex items-center justify-center">${cwImgInner(w)}</div>`;
+    }
+    function cwEnsureImage(w, force) {
+        if (!force && cwRenewed.has(w.id)) return Promise.resolve();
+        const missing = !w.imageUrl || w.imageUrl.startsWith('data:image/svg+xml');
+        const stale = !missing && LS.get('lexi_cw_renew', '0') === '1' && getGeminiApiKey() && w.imgSrc !== 'gemini' && !cwRenewed.has(w.id);
+        if (!missing && !stale && !force) return Promise.resolve();
+        cwRenewed.add(w.id);
+        const oldUrl = w.imageUrl, oldSrc = w.imgSrc;
+        cwImgPending.add(w.id);
+        cwImgUpdate(w);
+        return lexiGenerateImageForWord(w, true).catch(() => {}).then(async () => {
+            if (oldUrl && !oldUrl.startsWith('data:image/svg+xml') && w.imageUrl && w.imageUrl.startsWith('data:image/svg+xml')) {
+                w.imageUrl = oldUrl; w.imgSrc = oldSrc; await dbPut('words', w);
+            }
+            cwImgPending.delete(w.id);
+            cwImgUpdate(w);
+        });
+    }
+    window.cwRegenImage = function (id) {
+        const w = allWords.find(x => x.id === id); if (!w) return;
+        cwEnsureImage(w, true);
+    };
+
+    /* ---------- حالة التدريب ---------- */
+    let cwP = null;
+    function cwHl(sentence, word) {
+        const rx = new RegExp('\\b(' + word.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\w*)', 'i');
+        const m = rx.exec(sentence);
+        if (!m) return esc(sentence);
+        return esc(sentence.slice(0, m.index)) + `<mark class="px-1.5 py-0.5 rounded-lg bg-amber-400/25 text-amber-200 font-black">${esc(m[0])}</mark>` + esc(sentence.slice(m.index + m[0].length));
+    }
+    function cwPack() { return cwP.words.slice(cwP.pi * cwP.size, (cwP.pi + 1) * cwP.size); }
+    function cwTotalPacks() { return Math.ceil(cwP.words.length / cwP.size); }
+    function cwSpeak(text, rate) { speakEnglish(text, rate); }
+    window.cwSpeakWord = function (rate) { const w = cwPack()[cwP.li]; if (w) cwSpeak(w.en, rate); };
+    window.cwSpeakSentence = function (rate) { const w = cwPack()[cwP.li]; if (w) cwSpeak(w.cxEn || w.exEn || w.en, rate); };
+    window.cwToggleAccent = function () {
+        const a = lexiGetAccent() === 'en-US' ? 'en-GB' : 'en-US';
+        LS.set('lexi_accent', a);
+        if ($('cw-accent')) $('cw-accent').value = a;
+        cwRender();
+        showToast(a === 'en-GB' ? 'اللهجة: بريطاني 🇬🇧' : 'اللهجة: أمريكي 🇺🇸', 'info');
+    };
+
+    function cwHud() {
+        const hud = $('active-game-hud'); if (!hud || !cwP) return;
+        const total = cwP.words.length;
+        const done = Math.min(total, cwP.pi * cwP.size + (cwP.phase === 'learn' ? cwP.li : cwP.size));
+        hud.innerHTML = `<span class="px-3 py-1 rounded-xl bg-indigo-500/15 text-indigo-300 font-en">حزمة ${Math.min(cwP.pi + 1, cwTotalPacks())}/${cwTotalPacks()}</span>
+            <span class="px-3 py-1 rounded-xl bg-emerald-500/15 text-emerald-300 font-en">${cwP.phase === 'summary' ? total : Math.min(done, total)}/${total}</span>`;
+    }
+
+    window.cwStartPractice = async function (wordsOverride) {
+        const words = (Array.isArray(wordsOverride) && wordsOverride.length) ? wordsOverride : cwSelectedWords();
+        if (!words.length) { showToast('اختار كلمات الأول من القائمة', 'error'); return; }
+        cwSaveSettings();
+        window.__cwSession = { ids: words.map(w => w.id) };
+        cwP = { words, size: parseInt(($('cw-pack') || {}).value, 10) || 5, pi: 0, li: 0, phase: 'loading', slide: 'a', quiz: [], qi: 0, results: new Map(), answered: false };
+        openGameStage('🏋️ تدريب على كلماتك', `${words.length} كلمة • صورة + نطق + جملة + اختبار من أول مرة`);
+        cwLoadPack();
+    };
+
+    async function cwLoadPack() {
+        cwP.phase = 'loading';
+        cwHud();
+        $('active-game-body').innerHTML = `<div class="py-16 text-center space-y-3 animate-pop"><div class="text-4xl">⏳</div><p class="text-sm font-bold text-slate-200">بجهّز الحزمة ${cwP.pi + 1}: الشرح والجملة والصور...</p><div class="w-56 h-2 rounded-full shimmer-bg mx-auto"></div></div>`;
+        const pack = cwPack();
+        const nextPack = cwP.words.slice((cwP.pi + 1) * cwP.size, (cwP.pi + 2) * cwP.size);
+        // النص (شرح/جملة/وصف الصورة) الأول، وبعدها الصور تتولد في الخلفية وهو بيذاكر
+        await cwEnrich(pack);
+        pack.forEach(w => cwEnsureImage(w));
+        // تحضير الحزمة اللي بعدها وهو بيذاكر الحالية
+        cwEnrich(nextPack).then(() => nextPack.forEach(w => cwEnsureImage(w)));
+        cwP.phase = 'learn'; cwP.li = 0; cwP.slide = 'a';
+        cwRender();
+    }
+
+    function cwRender() {
+        if (!cwP) return;
+        cwHud();
+        if (cwP.phase === 'learn') cwRenderLearn();
+        else if (cwP.phase === 'quiz') cwRenderQuiz();
+        else if (cwP.phase === 'summary') cwRenderSummary();
+    }
+
+    function cwAutoSpeak(text) { if (LS.get('lexi_cw_autospeak', '1') === '1') setTimeout(() => cwSpeak(text, 1.0), 250); }
+
+    function cwRenderLearn() {
+        const pack = cwPack();
+        const w = pack[cwP.li];
+        const accent = lexiGetAccent();
+        const prog = Math.round(((cwP.li + (cwP.slide === 'b' ? 0.5 : 0)) / pack.length) * 100);
+        const head = `
+            <div class="w-full h-2 rounded-full bg-slate-950 border border-slate-800 overflow-hidden mb-4"><div class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all" style="width:${prog}%"></div></div>
+            <div class="flex items-center justify-between text-[11px] font-bold text-slate-400 mb-3">
+                <span>تعلّم الكلمة ${cwP.li + 1} من ${pack.length}</span>
+                <span class="px-2 py-0.5 rounded-lg ${cwP.slide === 'a' ? 'bg-indigo-500/20 text-indigo-300' : 'bg-fuchsia-500/20 text-fuchsia-300'}">${cwP.slide === 'a' ? '① الكلمة + الصورة + المعنى' : '② الكلمة داخل جملة'}</span>
+            </div>`;
+        let html;
+        if (cwP.slide === 'a') {
+            const hasExplain = w.defEn || w.explainAr;
+            html = `${head}
+            <div class="flex flex-col items-center gap-3 text-center">
+                ${cwImgBox(w, 'w-56 h-56 sm:w-64 sm:h-64')}
+                <button type="button" onclick="cwRegenImage('${w.id}')" class="text-[11px] font-bold text-cyan-300 hover:text-white">🎨 صورة جديدة</button>
+                <div>
+                    ${w.pos ? `<span class="inline-block px-2.5 py-0.5 rounded-lg bg-purple-500/20 text-purple-200 text-xs font-bold mb-1">${esc(w.pos)}</span>` : ''}
+                    <h3 class="text-4xl sm:text-5xl font-black text-white font-en" dir="ltr">${esc(w.en)}</h3>
+                </div>
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                    <button type="button" onclick="cwSpeakWord(1.0)" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">🔊 استمع</button>
+                    <button type="button" onclick="cwSpeakWord(0.6)" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-bold border border-slate-700">🐢 بطيء</button>
+                    <button type="button" onclick="cwToggleAccent()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700">${accent === 'en-GB' ? '🇬🇧 بريطاني' : '🇺🇸 أمريكي'}</button>
+                </div>
+                <div class="w-full max-w-md bg-slate-950/70 border border-emerald-500/30 rounded-2xl p-3">
+                    <div class="text-[11px] text-slate-400 mb-0.5">المعنى</div>
+                    <div class="text-2xl sm:text-3xl font-black text-emerald-400">${esc(w.ar || '—')}</div>
+                </div>
+                ${hasExplain ? `<div class="w-full max-w-md bg-slate-950/60 border border-slate-800 rounded-2xl p-3 text-right space-y-1.5">
+                    ${w.defEn ? `<div dir="ltr" class="text-left text-xs font-en text-indigo-200">${esc(w.defEn)}</div>` : ''}
+                    ${w.explainAr ? `<div class="text-xs text-slate-200 leading-relaxed">💡 ${esc(w.explainAr)}</div>` : ''}
+                </div>` : (getGeminiApiKey() ? '' : '<div class="text-[11px] text-amber-300/80">للشرح والجمل المركبة والصور الدقيقة فعّل مفتاح Gemini من الإعدادات ⚙️</div>')}
+            </div>
+            <div class="flex items-center justify-between gap-2 mt-5">
+                <button type="button" onclick="cwPrev()" ${cwP.li === 0 ? 'disabled' : ''} class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-slate-200 text-xs font-bold">السابق</button>
+                <button type="button" onclick="cwNext()" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white text-sm font-extrabold shadow-lg">شوف الكلمة في جملة ←</button>
+            </div>`;
+        } else {
+            const sent = w.cxEn || w.exEn || '';
+            const sentAr = w.cxEn ? w.cxAr : w.exAr;
+            const last = cwP.li === pack.length - 1;
+            html = `${head}
+            <div class="flex flex-col items-center gap-3 text-center">
+                ${cwImgBox(w, 'w-40 h-40 sm:w-48 sm:h-48')}
+                <div class="flex items-center gap-2 flex-wrap justify-center" dir="ltr">
+                    <span class="text-2xl font-black text-white font-en">${esc(w.en)}</span>
+                    <span class="text-sm font-bold text-emerald-300" dir="rtl">= ${esc((w.ar || '').split('/')[0])}</span>
+                </div>
+                <div class="w-full max-w-lg bg-slate-950/70 border border-fuchsia-500/30 rounded-2xl p-4 space-y-2.5">
+                    ${sent ? `<p dir="ltr" class="text-left text-base sm:text-lg font-en leading-relaxed text-slate-100">${cwHl(sent, w.en)}</p>
+                    <div class="flex items-center gap-2" dir="ltr">
+                        <button type="button" onclick="cwSpeakSentence(1.0)" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">🔊 الجملة</button>
+                        <button type="button" onclick="cwSpeakSentence(0.6)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-bold border border-slate-700">🐢 بطيء</button>
+                    </div>
+                    ${sentAr ? `<p class="text-sm text-slate-300 leading-relaxed text-right">${esc(sentAr)}</p>` : ''}` : '<p class="text-xs text-slate-400">مفيش جملة لسه — فعّل مفتاح Gemini أو اضغط تحسين الترجمة في أنكي.</p>'}
+                </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 mt-5">
+                <button type="button" onclick="cwPrev()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">→ الكلمة</button>
+                <button type="button" onclick="cwNext()" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-sm font-extrabold shadow-lg">${last ? '📝 ابدأ اختبار الحزمة' : 'الكلمة اللي بعدها ➡️'}</button>
+            </div>`;
+        }
+        $('active-game-body').innerHTML = `<div class="max-w-xl mx-auto animate-pop">${html}</div>`;
+        // الصورة اللي قبلها/بعدها: تأكد إنها بتتولد
+        cwEnsureImage(w);
+        if (cwP.slide === 'a') cwAutoSpeak(w.en); else cwAutoSpeak(w.cxEn || w.exEn || w.en);
+    }
+
+    window.cwPrev = function () {
+        if (cwP.slide === 'b') { cwP.slide = 'a'; }
+        else if (cwP.li > 0) { cwP.li--; cwP.slide = 'b'; }
+        cwRender();
+    };
+    window.cwNext = function () {
+        const pack = cwPack();
+        if (cwP.slide === 'a') { cwP.slide = 'b'; cwRender(); return; }
+        if (cwP.li < pack.length - 1) { cwP.li++; cwP.slide = 'a'; cwRender(); return; }
+        cwStartQuiz();
+    };
+
+    /* ---------- اختبار الحزمة (من أول مرة) ---------- */
+    function cwStartQuiz() {
+        cwP.phase = 'quiz';
+        cwP.quiz = [...cwPack()].sort(() => Math.random() - 0.5);
+        cwP.qi = 0; cwP.answered = false;
+        cwRender();
+    }
+
+    function cwRenderQuiz() {
+        if (cwP.qi >= cwP.quiz.length) { cwAfterQuiz(); return; }
+        const w = cwP.quiz[cwP.qi];
+        const rec = cwP.results.get(w.id);
+        const pool = allWords.filter(x => x.id !== w.id && x.ar && x.ar.trim() && x.ar !== w.ar);
+        const poolFallback = cwP.words.filter(x => x.id !== w.id && x.ar && x.ar !== w.ar);
+        const src = pool.length >= 3 ? pool : poolFallback;
+        const opts = [w, ...[...src].sort(() => Math.random() - 0.5).slice(0, 3)].sort(() => Math.random() - 0.5);
+        cwP.answered = false;
+        $('active-game-body').innerHTML = `
+        <div class="max-w-xl mx-auto animate-pop space-y-4">
+            <div class="flex items-center justify-between text-[11px] font-bold text-slate-400">
+                <span>📝 اختبار الحزمة ${cwP.pi + 1} — سؤال ${Math.min(cwP.qi + 1, cwP.quiz.length)} من ${cwP.quiz.length}</span>
+                ${rec && !rec.first ? '<span class="px-2 py-0.5 rounded-lg bg-amber-500/20 text-amber-300">إعادة بعد غلطة</span>' : ''}
+            </div>
+            <div class="text-center bg-slate-950/70 border border-slate-800 rounded-3xl p-5 space-y-2">
+                ${w.pos ? `<span class="inline-block px-2.5 py-0.5 rounded-lg bg-purple-500/20 text-purple-200 text-xs font-bold">${esc(w.pos)}</span>` : ''}
+                <h3 class="text-4xl font-black text-white font-en" dir="ltr">${esc(w.en)}</h3>
+                <button type="button" onclick="speakEnglish('${esc(w.en).replace(/'/g, '')}',1.0)" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-indigo-600 text-indigo-300 hover:text-white text-xs font-bold">🔊 استمع</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                ${opts.map(o => `<button type="button" id="cwo-${o.id}" onclick="cwAnswer('${o.id}')" class="p-3.5 rounded-2xl border-2 border-slate-700 bg-slate-900 hover:border-indigo-500 text-sm font-bold text-white transition">${esc(o.ar)}</button>`).join('')}
+            </div>
+            <div id="cw-fb" class="hidden"></div>
+        </div>`;
+        cwAutoSpeak(w.en);
+    }
+
+    window.cwAnswer = async function (chosenId) {
+        if (cwP.answered) return;
+        cwP.answered = true;
+        const w = cwP.quiz[cwP.qi];
+        const ok = chosenId === w.id;
+        let rec = cwP.results.get(w.id);
+        const firstAttempt = !rec;
+        if (!rec) { rec = { first: ok, tries: 0 }; cwP.results.set(w.id, rec); }
+        rec.tries++;
+        const chosenEl = $('cwo-' + chosenId), correctEl = $('cwo-' + w.id);
+        if (ok) {
+            SFX.correct();
+            chosenEl.className = 'p-3.5 rounded-2xl border-2 border-emerald-500 bg-emerald-500/20 text-sm font-bold text-emerald-200';
+        } else {
+            SFX.wrong();
+            chosenEl.className = 'p-3.5 rounded-2xl border-2 border-rose-500 bg-rose-500/20 text-sm font-bold text-rose-200 animate-shake';
+            if (correctEl) correctEl.className = 'p-3.5 rounded-2xl border-2 border-emerald-500 bg-emerald-500/20 text-sm font-bold text-emerald-200';
+            if (firstAttempt) await flagWordMistakeToAnki(w);
+            if (rec.tries < 3) cwP.quiz.push(w);
+        }
+        document.querySelectorAll('#active-game-body button[id^="cwo-"]').forEach(b => { b.disabled = true; });
+        const fb = $('cw-fb');
+        const sent = w.cxEn || w.exEn || '';
+        fb.className = `rounded-2xl p-3.5 space-y-2 border ${ok ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-rose-500/10 border-rose-500/30'}`;
+        fb.innerHTML = `
+            <div class="text-center text-sm font-extrabold ${ok ? 'text-emerald-300' : 'text-rose-300'}">${ok ? (firstAttempt ? '✅ صح من أول مرة!' : '✅ صح المرة دي') : `❌ غلط — الصح: ${esc(w.ar)}`}</div>
+            <div class="flex items-center gap-3" dir="ltr">
+                ${cwImgBox(w, 'w-20 h-20 shrink-0 !rounded-2xl')}
+                <p class="text-left text-xs font-en text-slate-200 leading-relaxed">${sent ? cwHl(sent, w.en) : ''}</p>
+            </div>
+            <div class="text-center"><button type="button" onclick="cwQuizNext()" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-extrabold">التالي ➡️</button></div>`;
+        fb.classList.remove('hidden');
+    };
+    window.cwQuizNext = function () { cwP.qi++; cwRender(); };
+
+    function cwAfterQuiz() {
+        if (cwP.pi < cwTotalPacks() - 1) { cwP.pi++; cwLoadPack(); }
+        else {
+            cwP.phase = 'summary';
+            const firsts = [...cwP.results.values()].filter(r => r.first).length;
+            try { addXP(20 + firsts * 3); } catch (e) {}
+            SFX.levelUp(); launchConfetti(80);
+            cwRender();
+        }
+    }
+
+    window.cwExamAll = function () { if (cwP) cwStartExam(cwP.words); };
+    window.cwRetryWrong = function () {
+        if (!cwP) return;
+        cwStartPractice(cwP.words.filter(w => !(cwP.results.get(w.id) || { first: true }).first));
+    };
+
+    function cwRenderSummary() {
+        const total = cwP.words.length;
+        const rows = cwP.words.map(w => ({ w, r: cwP.results.get(w.id) || { first: true, tries: 0 } }));
+        const good = rows.filter(x => x.r.first).length;
+        const bad = rows.filter(x => !x.r.first).map(x => x.w);
+        $('active-game-body').innerHTML = `
+        <div class="max-w-xl mx-auto animate-pop space-y-4">
+            <div class="text-center space-y-1">
+                <div class="text-5xl">${good === total ? '🏆' : '💪'}</div>
+                <h3 class="text-2xl font-black text-white">جبت ${good} من ${total} صح من أول مرة</h3>
+                <p class="text-xs text-slate-400">${bad.length ? `${bad.length} كلمة غلطت فيها اتسجلت في أنكي للمراجعة` : 'ممتاز! مفيش ولا غلطة'}</p>
+            </div>
+            <div class="space-y-1.5 max-h-80 overflow-y-auto pr-1">
+                ${rows.map(({ w, r }) => `
+                <div class="flex items-center gap-3 p-2 rounded-2xl border ${r.first ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-rose-500/10 border-rose-500/30'}">
+                    ${cwImgBox(w, 'w-12 h-12 shrink-0 !rounded-xl !border')}
+                    <div class="flex-1 min-w-0">
+                        <div class="font-en font-black text-white text-sm" dir="ltr">${esc(w.en)}</div>
+                        <div class="text-xs text-slate-300 truncate">${esc(w.ar || '')}</div>
+                    </div>
+                    <span class="text-[11px] font-extrabold px-2 py-1 rounded-lg ${r.first ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}">${r.first ? '✅ من أول مرة' : '❌ غلط'}</span>
+                </div>`).join('')}
+            </div>
+            <div class="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-2.5">
+                <button type="button" onclick="cwExamAll()" class="w-full sm:w-auto px-5 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-sm font-black">📝 امتحن نفسك دلوقتي</button>
+                ${bad.length ? `<button type="button" onclick="cwRetryWrong()" class="w-full sm:w-auto px-5 py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-black">🔁 تدرّب على اللي غلطت فيه</button>
+                <button type="button" onclick="ankiMistakesOnly=true; switchTab('anki');" class="w-full sm:w-auto px-5 py-3 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-300 text-sm font-black">🧠 راجعها في أنكي</button>` : ''}
+                <button type="button" onclick="exitActiveGame()" class="w-full sm:w-auto px-5 py-3 rounded-2xl bg-slate-950 border border-slate-700 text-slate-300 text-sm font-bold">📋 رجوع</button>
+            </div>
+        </div>`;
+        cwHud();
+    }
+
+    /* ---------- امتحان مخصص بنفس ألعاب المراحل ---------- */
+    window.cwStartExam = async function (wordsOverride) {
+        let words = (Array.isArray(wordsOverride) && wordsOverride.length) ? wordsOverride : cwSelectedWords();
+        if (words.length < 2) { showToast('اختار كلمتين على الأقل للامتحان', 'error'); return; }
+        const untr = words.filter(w => !w.ar || !w.ar.trim());
+        if (untr.length) { showToast(`جاري ترجمة ${untr.length} كلمة...`, 'info'); try { await translateWordsSequentially(untr); } catch (e) {} }
+        words = words.filter(w => w.ar && w.ar.trim());
+        if (words.length < 2) { showToast('تعذر ترجمة الكلمات، تحقق من الإنترنت', 'error'); return; }
+        const mode = ($('cw-exam-mode') || {}).value || 'quiz';
+        window.__cwSession = { ids: words.map(w => w.id), exam: true };
+        const shuffled = [...words].sort(() => Math.random() - 0.5);
+        const deck = ($('cw-deck-select') || {}).value || 'ALL';
+        let pool = allWords.filter(w => w.ar && w.ar.trim() && (deck === 'ALL' || w.deckId === deck));
+        if (pool.length < 4) pool = words;
+        const sub = `امتحان مخصص • ${shuffled.length} كلمة`;
+        if (mode === 'quiz') startStageQuiz(shuffled, pool, sub, 'en-ar');
+        else if (mode === 'ar-en') startStageQuiz(shuffled, pool, sub, 'ar-en');
+        else if (mode === 'audio') startStageQuiz(shuffled, pool, sub, 'audio');
+        else if (mode === 'spell') startStageSpell(shuffled, sub);
+        else startStageMatch(shuffled, sub);
+    };
+
+    window.cwRenderCompletion = async function (scoreText, xp, mistakes) {
+        try { addXP(xp); } catch (e) {}
+        SFX.levelUp(); launchConfetti(90);
+        const ids = (window.__cwSession && window.__cwSession.ids) || [];
+        const words = allWords.filter(w => ids.includes(w.id));
+        window.__cwTmpWords = words;
+        window.__cwTmpMistakes = mistakes || [];
+        $('active-game-body').innerHTML = `
+        <div class="py-8 text-center space-y-5 animate-pop">
+            <div class="w-20 h-20 rounded-3xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center mx-auto text-4xl">🏆</div>
+            <div>
+                <h3 class="text-2xl sm:text-3xl font-black text-white mb-1">خلّصت الامتحان المخصص ✅</h3>
+                <p class="text-sm text-slate-300">${scoreText} — <span class="font-en font-extrabold text-amber-400">+${xp} XP</span></p>
+            </div>
+            ${(mistakes && mistakes.length) ? `
+            <div class="max-w-md mx-auto bg-rose-500/15 border border-rose-500/40 rounded-2xl p-4 space-y-2">
+                <p class="text-xs font-extrabold text-rose-300">🔥 ${mistakes.length} كلمة غلطت فيها اتسجلت في أنكي:</p>
+                <div class="flex flex-wrap justify-center gap-1.5" dir="ltr">${mistakes.map(w => `<span class="px-2 py-0.5 rounded-lg bg-slate-950 border border-rose-500/30 text-xs font-bold text-white font-en">${esc(w.en)} <span class="text-rose-300">×${ankiMistakeCount(allWords.find(x => x.id === w.id) || w)}</span></span>`).join('')}</div>
+            </div>` : ''}
+            <div class="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-2.5">
+                <button type="button" onclick="cwStartExam(window.__cwTmpWords)" class="w-full sm:w-auto px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-black">🔄 أعد الامتحان</button>
+                <button type="button" onclick="cwStartPractice(window.__cwTmpWords)" class="w-full sm:w-auto px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-black">🏋️ تدرّب تاني</button>
+                ${(mistakes && mistakes.length) ? `<button type="button" onclick="cwStartPractice(window.__cwTmpMistakes.map(m => allWords.find(x => x.id === m.id) || m))" class="w-full sm:w-auto px-5 py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-black">🔁 تدرّب على اللي غلطت فيه</button>
+                <button type="button" onclick="ankiMistakesOnly=true; switchTab('anki');" class="w-full sm:w-auto px-5 py-3 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-300 text-sm font-black">🧠 راجعها في أنكي</button>` : ''}
+                <button type="button" onclick="exitActiveGame()" class="w-full sm:w-auto px-5 py-3 rounded-2xl bg-slate-950 border border-slate-700 text-slate-300 text-sm font-bold">📋 رجوع</button>
+            </div>
+        </div>`;
+    };
+
+    /* ---------- ربط مع باقي التطبيق ---------- */
+    const _exit = exitActiveGame;
+    exitActiveGame = function () { window.__cwSession = null; return _exit.apply(this, arguments); };
+    const _start = startSelectedStageGame;
+    startSelectedStageGame = function () { window.__cwSession = null; return _start.apply(this, arguments); };
+    const _sw = switchTab;
+    switchTab = function (t) {
+        const r = _sw.apply(this, arguments);
+        if (t === 'games') cwInit();
+        return r;
+    };
+    if (typeof syncAllDeckDropdowns === 'function') {
+        const _sd = syncAllDeckDropdowns;
+        syncAllDeckDropdowns = function () { const r = _sd.apply(this, arguments); try { cwSyncDecks(); } catch (e) {} return r; };
+    }
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { const m = $('anki-mgr-modal'); if (m && !m.classList.contains('hidden')) ankiMgrClose(); } });
+    setTimeout(() => { try { cwInit(); } catch (e) {} }, 800);
+})();
+
+</script>
 </body>
 </html>
