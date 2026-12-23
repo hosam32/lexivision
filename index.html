@@ -878,11 +878,20 @@
                         </div>
                         <div>
                             <label class="block text-slate-400 mb-1">كلمات في كل حزمة</label>
-                            <select id="cw-pack" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-white outline-none">
+                            <select id="cw-pack" onchange="cwOnPackChange()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-white outline-none">
                                 <option value="5">5 كلمات</option>
                                 <option value="8">8 كلمات</option>
                                 <option value="10">10 كلمات</option>
+                                <option value="15">15 كلمة</option>
+                                <option value="20">20 كلمة</option>
+                                <option value="25">25 كلمة</option>
+                                <option value="30">30 كلمة</option>
+                                <option value="40">40 كلمة</option>
+                                <option value="50">50 كلمة</option>
+                                <option value="all">كل الكلمات (حزمة واحدة)</option>
+                                <option value="custom">✏️ عدد مخصص...</option>
                             </select>
+                            <input type="number" id="cw-pack-custom" min="1" max="9999" step="1" value="20" placeholder="اكتب العدد (مثلاً 20)" oninput="cwOnPackCustomInput()" class="hidden mt-1.5 w-full bg-slate-950 border border-teal-500/60 focus:border-teal-400 rounded-xl px-2.5 py-2 text-white outline-none" />
                         </div>
                         <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer text-slate-300 mt-5">
                             <input type="checkbox" id="cw-autospeak" checked onchange="cwSaveSettings()" class="accent-emerald-500 w-4 h-4"><span>نطق تلقائي</span>
@@ -9935,17 +9944,51 @@ window.addEventListener('DOMContentLoaded', () => {
     let cwShown = 150;
     window.cwSave = function () { LS.set(CW_KEY, JSON.stringify([...cwSel])); };
 
+    window.cwGetPackSize = function (totalWords) {
+        const sel = ($('cw-pack') || {}).value || '5';
+        if (sel === 'all') return Math.max(1, totalWords || 1);
+        if (sel === 'custom') {
+            const raw = parseInt(($('cw-pack-custom') || {}).value, 10);
+            return (Number.isFinite(raw) && raw >= 1) ? raw : 10;
+        }
+        const n = parseInt(sel, 10);
+        return (Number.isFinite(n) && n >= 1) ? n : 5;
+    };
+    window.cwOnPackChange = function () {
+        const pk = $('cw-pack'), pkc = $('cw-pack-custom');
+        if (pk && pkc) {
+            const isCustom = pk.value === 'custom';
+            pkc.classList.toggle('hidden', !isCustom);
+            if (isCustom) { pkc.focus(); pkc.select(); }
+        }
+        cwSaveSettings();
+        cwUpdatePlan();
+    };
+    window.cwOnPackCustomInput = function () {
+        cwSaveSettings();
+        cwUpdatePlan();
+    };
     window.cwSaveSettings = function () {
         const acc = $('cw-accent'); if (acc) LS.set('lexi_accent', acc.value);
         const g = $('cw-gemvoice'); if (g) LS.set('lexi_tts_gemini', g.checked ? '1' : '0');
         const a = $('cw-autospeak'); if (a) LS.set('lexi_cw_autospeak', a.checked ? '1' : '0');
         const r = $('cw-renew'); if (r) LS.set('lexi_cw_renew', r.checked ? '1' : '0');
+        const pk = $('cw-pack'); if (pk) LS.set('lexi_cw_pack', pk.value);
+        const pkc = $('cw-pack-custom'); if (pkc) LS.set('lexi_cw_pack_custom', pkc.value);
     };
     function cwLoadSettings() {
         if ($('cw-accent')) $('cw-accent').value = lexiGetAccent();
         if ($('cw-gemvoice')) $('cw-gemvoice').checked = LS.get('lexi_tts_gemini', '0') === '1';
         if ($('cw-autospeak')) $('cw-autospeak').checked = LS.get('lexi_cw_autospeak', '1') === '1';
         if ($('cw-renew')) $('cw-renew').checked = LS.get('lexi_cw_renew', '0') === '1';
+        const pk = $('cw-pack'), pkc = $('cw-pack-custom');
+        const savedPack = LS.get('lexi_cw_pack', '5');
+        const savedCustom = LS.get('lexi_cw_pack_custom', '20');
+        if (pkc && savedCustom) pkc.value = savedCustom;
+        if (pk) {
+            if ([...pk.options].some(o => o.value === savedPack)) pk.value = savedPack;
+            if (pkc) pkc.classList.toggle('hidden', pk.value !== 'custom');
+        }
     }
 
     window.cwInit = function () {
@@ -10001,10 +10044,16 @@ window.addEventListener('DOMContentLoaded', () => {
     function cwUpdatePlan() {
         const c = $('cw-count'); if (c) c.textContent = `اخترت ${cwSel.size} كلمة`;
         const pl = $('cw-plan'); if (!pl) return;
-        if (cwSel.size) { pl.textContent = `🎯 هتتدرب على اختيارك اليدوي: ${cwSel.size} كلمة`; return; }
+        const fmtPack = (total) => {
+            if (!total) return '';
+            const sz = cwGetPackSize(total);
+            const packs = Math.ceil(total / sz);
+            return packs <= 1 ? ' — في حزمة واحدة' : ` — ${packs} حزم (${sz} كلمة/حزمة)`;
+        };
+        if (cwSel.size) { pl.textContent = `🎯 هتتدرب على اختيارك اليدوي: ${cwSel.size} كلمة${fmtPack(cwSel.size)}`; return; }
         const base = cwBase().length, n = cwAutoWords().length;
         const ord = { newest: 'الأحدث رفعًا', oldest: 'الأقدم', random: 'عشوائي', mistakes: 'الأكتر غلطًا', list: 'ترتيب القائمة' }[($('cw-order') || {}).value || 'newest'];
-        pl.textContent = `🎯 هتتدرب على ${n} كلمة (${ord}) من ${base} كلمة مطابقة للقائمة والفلتر`;
+        pl.textContent = `🎯 هتتدرب على ${n} كلمة (${ord}) من ${base} كلمة مطابقة للقائمة والفلتر${fmtPack(n)}`;
     }
 
     window.cwRenderList = function () {
@@ -10253,7 +10302,7 @@ Return ONLY a valid JSON array. Items: ${JSON.stringify(chunk.map(w => ({ word: 
         if (!words.length) { showToast('مفيش كلمات مطابقة — غيّر الفلتر أو اختار كلمات', 'error'); return; }
         cwSaveSettings();
         if (activeTab !== 'train') switchTab('train');
-        cwP = { words, size: parseInt(($('cw-pack') || {}).value, 10) || 5, pi: 0, li: 0, phase: 'loading', quiz: [], qi: 0, results: new Map(), answered: false };
+        cwP = { words, size: cwGetPackSize(words.length), pi: 0, li: 0, phase: 'loading', quiz: [], qi: 0, results: new Map(), answered: false };
         cwOpen();
         cwLoadPack();
     };
